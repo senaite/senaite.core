@@ -235,9 +235,10 @@ class AddressWidget(HTMLFormElement, Widget):
                 subdivisions = geo.get_subdivisions(country, [])
                 sub1[country] = map(lambda sub: sub.name, subdivisions)
 
-                label = geo.get_subdivision_type(subdivisions)
-                if not label:
-                    label = _(u"label_subdivision_state", default=u"State")
+                subdivision_type = geo.get_subdivision_type(subdivisions)
+                label = _(u"label_subdivision_state", default=u"State")
+                if subdivision_type:
+                    label = _(subdivision_type)
                 labels[country]["subdivision1"] = translate(label)
 
             subdivision1 = item.get("subdivision1")
@@ -245,9 +246,10 @@ class AddressWidget(HTMLFormElement, Widget):
                 subdivisions = geo.get_subdivisions(subdivision1, [])
                 sub2[subdivision1] = map(lambda sub: sub.name, subdivisions)
 
-                label = geo.get_subdivision_type(subdivisions)
-                if not label:
-                    label = _(u"label_subdivision_district", default=u"District")
+                subdivision_type = geo.get_subdivision_type(subdivisions)
+                label = _(u"label_subdivision_district", default=u"District")
+                if subdivision_type:
+                    label = _(subdivision_type)
                 labels[country]["subdivision2"] = translate(label)
 
         attributes = {
