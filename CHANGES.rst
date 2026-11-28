@@ -4,7 +4,7 @@ Changelog
 2.7.0 (unreleased)
 ------------------
 
-- #3054 Fix Date Sampled incorrectly required when the sampling workflow is enabled
+- #3054 Fix Date Sampled requirement with sampling workflow
 - #3032 Publish the samples when the results report is stored
 - #3093 Let the browser cache the site logo
 - #3094 Restrict the temporary context to the search of the reference widgets
