@@ -4,6 +4,7 @@ Changelog
 2.7.0 (unreleased)
 ------------------
 
+- #3025 Fix calculation test results and parameter updates
 - #3032 Publish the samples when the results report is stored
 - #3093 Let the browser cache the site logo
 - #3094 Restrict the temporary context to the search of the reference widgets

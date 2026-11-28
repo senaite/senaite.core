@@ -761,7 +761,7 @@ integers, anything else text without the quotes it may be written in:
     u'uncertain'
 
     >>> calculate_formula(formula, {"Ca": "5", "Mg": "5", "Comment": "certain"})
-    10
+    10.0
 
 A test value is never code either:
 
@@ -769,13 +769,15 @@ A test value is never code either:
     >>> calculate_formula(formula, {"Comment": "x' or str(1 + 1) or 'x"})
     'no'
 
-Errors are returned as text, for the test result field to show:
+Incomplete test parameters leave the result blank:
 
     >>> calculate_formula("[Ca] + [Mg]", {"Ca": "1"})
-    'Key Error: Mg'
+    ''
+
+Errors are returned as text, for the test result field to show:
 
     >>> calculate_formula("[Ca] / [Mg]", {"Ca": "1", "Mg": "0"})
-    'Division by 0: integer division or modulo by zero'
+    'Division by 0: float division by zero'
 
     >>> calculate_formula("[Ca] +", {"Ca": "1"})
     'Syntax Error: unexpected EOF while parsing'
