@@ -222,6 +222,11 @@ class IContacts(Interface):
     """
 
 
+class ISupplierContact(Interface):
+    """Marker interface for a single Supplier Contact
+    """
+
+
 class IHaveAnalysisCategory(Interface):
     """Marker interface for objects that have AnalysisCategory(ies) assigned
     """
@@ -584,6 +589,27 @@ class IResultsReport(Interface):
     """
 
 
+class IReportStoredHandler(Interface):
+    """Handles the results reports right after they have been stored
+
+    This adapter is looked up by the storage adapter of senaite.impress once
+    all the reports of a publication are created and before the transaction
+    is committed, so whatever it does takes place in the very same
+    transaction.
+
+    It is the seam to react on the creation of the reports, e.g. to
+    transition the samples they belong to. Note it is kept apart from the
+    storage adapter on purpose, so replacing the storage (that only knows
+    *where* reports are kept) does not silently drop that behavior.
+    """
+
+    def __call__(reports):
+        """Handle the reports that have just been stored
+
+        :param reports: the newly created report objects
+        """
+
+
 class ISimpleFile(Interface):
     """Marker interface for simple files
     """
@@ -648,4 +674,24 @@ class IMultiUploadFileRemover(Interface):
 
 class ILaboratory(Interface):
     """Marker interface for lab info
+    """
+
+
+class ICalculationModule(Interface):
+    """A module an add-on provides for calculations to import from
+
+    The module is registered as a named utility, with its dotted name as the
+    name, e.g. in the `configure.zcml` of the add-on:
+
+        <utility
+            component=".calc"
+            provides="senaite.core.interfaces.ICalculationModule"
+            name="senaite.patient.calc" />
+
+    A registered module is not forbidden, although it is part of a package
+    calculations must not import from. As any other module, a calculation
+    imports from it only when the site allows it.
+
+    A calculation imports only the functions the module defines itself, and
+    the functions of its submodules it lists in its `__all__`.
     """
