@@ -2772,6 +2772,11 @@ Move the contact to the destination client:
     >>> contact
     <Contact at /plone/clients/client-8/contact-4>
 
+The moved object is still found by its UID:
+
+    >>> api.get_object_by_uid(api.get_uid(contact)) == contact
+    True
+
 It does nothing if destination is the same as the origin:
 
     >>> contact = api.move_object(contact, dest)
