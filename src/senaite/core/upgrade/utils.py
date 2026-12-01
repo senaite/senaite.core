@@ -20,8 +20,10 @@
 
 import json
 import logging
+import os
 import time
 from contextlib import contextmanager
+from xml.dom import minidom
 
 from pkg_resources import parse_version
 
@@ -598,6 +600,21 @@ def import_typeinfo(tool, profile):
     """
     tool.runImportStepFromProfile(profile, "typeinfo")
     register_missing_dx_ftis()
+
+
+def get_dx_types_of_profile(tool, profile):
+    """Return the ids of the types that the profile defines as Dexterity
+
+    The ids are read from the `types.xml` of the given profile.
+    """
+    path = tool.getProfileInfo(profile)["path"]
+    filename = os.path.join(path, "types.xml")
+    if not os.path.isfile(filename):
+        return []
+    dom = minidom.parse(filename)
+    return [str(node.getAttribute("name"))
+            for node in dom.getElementsByTagName("object")
+            if node.getAttribute("meta_type") == "Dexterity FTI"]
 
 
 def remove_at_portal_types(tool, types_to_remove=[]):
