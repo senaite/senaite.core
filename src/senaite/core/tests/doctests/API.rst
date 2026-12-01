@@ -2777,6 +2777,24 @@ The moved object is still found by its UID:
     >>> api.get_object_by_uid(api.get_uid(contact)) == contact
     True
 
+Its record in the UID catalog points to the new location, also in the path
+index:
+
+    >>> uid_catalog = api.get_tool("uid_catalog")
+    >>> uid = api.get_uid(contact)
+    >>> [brain.getPath() for brain in uid_catalog(UID=uid)]
+    ['/plone/clients/client-8/contact-4']
+
+    >>> def uids_below(folder):
+    ...     query = {"query": api.get_path(folder), "depth": 1}
+    ...     return [brain.UID for brain in uid_catalog(path=query)]
+
+    >>> uid in uids_below(dest)
+    True
+
+    >>> uid in uids_below(orig)
+    False
+
 It does nothing if destination is the same as the origin:
 
     >>> contact = api.move_object(contact, dest)
