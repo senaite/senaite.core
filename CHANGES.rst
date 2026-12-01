@@ -4,6 +4,7 @@ Changelog
 2.7.0 (unreleased)
 ------------------
 
+- #3096 Fix moved Dexterity objects are no longer found by UID
 - #3032 Publish the samples when the results report is stored
 - #3093 Let the browser cache the site logo
 - #3094 Restrict the temporary context to the search of the reference widgets
