@@ -5,6 +5,7 @@ Changelog
 ------------------
 
 - #3088 Fix the contact linking upgrade step overwrites the contact e-mail
+- #3095 Fix the upgrade from 2.5 failing with an undefined add_permission property
 - #3032 Publish the samples when the results report is stored
 - #3093 Let the browser cache the site logo
 - #3094 Restrict the temporary context to the search of the reference widgets
