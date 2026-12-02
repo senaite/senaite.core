@@ -19,6 +19,7 @@
 # Some rights reserved, see README and LICENSE.
 
 
+import copy
 import json
 from collections import Counter
 from datetime import timedelta
@@ -28,6 +29,8 @@ import transaction
 from bika.lims import api
 from bika.lims.api import safe_unicode as u
 from bika.lims.api import snapshot as snap_api
+from bika.lims.browser.analysisrequest.add2 import \
+    AR_CONFIGURATION_STORAGE
 from bika.lims.browser.fields.uidreferencefield import get_backreferences
 from bika.lims.browser.fields.uidreferencefield import \
     get_storage as get_at_backref_storage
@@ -35,6 +38,7 @@ from bika.lims.interfaces import IAuditable
 from bika.lims.interfaces import IDetachedPartition
 from bika.lims.interfaces import IInvalidated
 from bika.lims.workflow.analysisrequest import do_action_to_analyses
+from BTrees.OOBTree import OOBTree
 from senaite.core.interfaces import IDispatched
 from bika.lims.utils import tmpID
 from persistent.list import PersistentList
@@ -376,6 +380,37 @@ def remove_stale_uid_catalog_records(tool):
         repair_uid_catalog_path(portal, catalog, path)
 
     logger.info("Removing stale uid_catalog records [DONE]")
+
+
+@upgradestep(product, version)
+def move_sample_add_form_layout(tool):
+    """Move the layout of the Sample Add form to the senaite setup
+
+    The order and the visibility of the fields of the Sample Add form are
+    stored in an annotation. The form reads it from the senaite setup since
+    the settings were moved there (#2821), but the annotation stayed in
+    `bika_setup`, so the form fell back to the default layout.
+
+    The layout is moved when the senaite setup has none, or an empty one,
+    as the form creates an empty layout when it reads none. A layout saved
+    in the senaite setup since is kept, as it is the one in use.
+    """
+    logger.info("Moving the layout of the Sample Add form ...")
+    old_annotations = IAnnotations(api.get_bika_setup())
+    new_annotations = IAnnotations(api.get_senaite_setup())
+
+    layout = old_annotations.get(AR_CONFIGURATION_STORAGE)
+    if not layout:
+        logger.info("No layout in bika_setup [SKIP]")
+    elif new_annotations.get(AR_CONFIGURATION_STORAGE):
+        logger.warn("Layout in the senaite setup already, the one of "
+                    "bika_setup is not used [SKIP]")
+    else:
+        items = copy.deepcopy(dict(layout))
+        new_annotations[AR_CONFIGURATION_STORAGE] = OOBTree(items)
+        del old_annotations[AR_CONFIGURATION_STORAGE]
+
+    logger.info("Moving the layout of the Sample Add form [DONE]")
 
 
 @upgradestep(product, version)
