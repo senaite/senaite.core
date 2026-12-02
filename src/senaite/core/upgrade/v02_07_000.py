@@ -20,6 +20,7 @@
 
 
 import json
+from collections import Counter
 from datetime import timedelta
 
 import six
@@ -83,6 +84,7 @@ from senaite.core.upgrade.utils import UpgradeUtils
 from senaite.core.upgrade.utils import blob_to_named_file
 from senaite.core.upgrade.utils import copy_snapshots
 from senaite.core.upgrade.utils import delete_object
+from senaite.core.upgrade.utils import get_catalog_uids
 from senaite.core.upgrade.utils import import_typeinfo
 from senaite.core.upgrade.utils import is_stale_uid_catalog_path
 from senaite.core.upgrade.utils import iter_senaite_catalogs
@@ -90,6 +92,7 @@ from senaite.core.upgrade.utils import permanently_allow_type_for
 from senaite.core.upgrade.utils import rebuild_index
 from senaite.core.upgrade.utils import remove_at_portal_types
 from senaite.core.upgrade.utils import repair_uid_catalog_path
+from senaite.core.upgrade.utils import restore_uid_catalog_record
 from senaite.core.upgrade.utils import temporary_allow_type
 from senaite.core.upgrade.utils import temporary_type_info
 from senaite.core.upgrade.utils import uncatalog_object
@@ -373,6 +376,41 @@ def remove_stale_uid_catalog_records(tool):
         repair_uid_catalog_path(portal, catalog, path)
 
     logger.info("Removing stale uid_catalog records [DONE]")
+
+
+@upgradestep(product, version)
+def restore_missing_uid_catalog_records(tool):
+    """Catalog the objects that are missing in the uid_catalog
+
+    `api.move_object` removed the uid_catalog record of a moved Dexterity
+    object without adding a new one. Such an object is no longer found by
+    its UID, and every reference to it looks broken.
+
+    The UIDs of the other catalogs are compared with the ones of the
+    uid_catalog, so only the objects behind a missing UID are woken up.
+    Objects that do not belong into the uid_catalog and records of objects
+    that no longer exist are left alone.
+    """
+    logger.info("Restoring missing uid_catalog records ...")
+
+    portal = tool.aq_inner.aq_parent
+    uid_catalog = api.get_tool("uid_catalog", context=portal)
+    known = get_catalog_uids(uid_catalog)
+    catalogs = list(iter_senaite_catalogs())
+    catalogs.append(api.get_tool("portal_catalog", context=portal))
+    restored = Counter()
+
+    for catalog in catalogs:
+        missing = get_catalog_uids(catalog) - known
+        for uid in missing:
+            obj = restore_uid_catalog_record(portal, uid_catalog, catalog, uid)
+            if obj is not None:
+                restored[api.get_portal_type(obj)] += 1
+        known.update(missing)
+
+    logger.info("Restored %s uid_catalog records: %s" % (
+        sum(restored.values()), dict(restored)))
+    logger.info("Restoring missing uid_catalog records [DONE]")
 
 
 @upgradestep(product, version)
