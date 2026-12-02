@@ -4,6 +4,7 @@ Changelog
 2.7.0 (unreleased)
 ------------------
 
+- #3096 Fix moved Dexterity objects are no longer found by UID
 - #3095 Fix the upgrade from 2.5 failing with an undefined add_permission property
 - #3032 Publish the samples when the results report is stored
 - #3093 Let the browser cache the site logo
