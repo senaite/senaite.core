@@ -328,8 +328,9 @@ class Contact(Person):
         # Set the Username
         self.setUsername(user.getId())
 
-        # Update the Email address from the user
-        self.setEmailAddress(user.getProperty("email"))
+        # Take the e-mail address of the user, unless the contact has its own
+        if not self.getEmailAddress():
+            self.setEmailAddress(user.getProperty("email"))
 
         # set the Fullname of the User
         user.setProperties(fullname=self.Title())

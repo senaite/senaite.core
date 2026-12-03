@@ -272,6 +272,56 @@ re-link starts from a clean state::
     >>> portal_user1.getProperty("linked_contact_uid", "")
     ''
 
+
+E-mail address of the contact
+.............................
+
+A contact without an e-mail address takes the one of the user it is linked
+to::
+
+    >>> contact3 = create(client1, "Contact", Firstname="Contact-3")
+    >>> user4 = ploneapi.user.create(email="user-4@example.com",
+    ...     username="user-4", password=TEST_USER_PASSWORD)
+
+    >>> contact3.getEmailAddress()
+    ''
+
+    >>> contact3.setUser(user4)
+    True
+
+    >>> contact3.getEmailAddress()
+    'user-4@example.com'
+
+A contact with an e-mail address keeps its own, the one of the user is not
+taken::
+
+    >>> contact4 = create(client1, "Contact", Firstname="Contact-4",
+    ...                   EmailAddress="contact-4@example.com")
+    >>> user5 = ploneapi.user.create(email="user-5@example.com",
+    ...     username="user-5", password=TEST_USER_PASSWORD)
+
+    >>> contact4.setUser(user5)
+    True
+
+    >>> contact4.getEmailAddress()
+    'contact-4@example.com'
+
+The address is kept as well when a contact is linked to its user again, as
+the upgrade steps and the import of setup data do:
+
+    >>> contact4.setEmailAddress("contact-4@lab.example.com")
+    >>> contact4.setUser(contact4.getUsername())
+    True
+
+    >>> contact4.getEmailAddress()
+    'contact-4@lab.example.com'
+
+The e-mail address of the user is not changed:
+
+    >>> user5.getProperty("email")
+    'user-5@example.com'
+
+
 LabContact users
 ----------------
 
