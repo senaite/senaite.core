@@ -4,6 +4,7 @@ Changelog
 2.7.0 (unreleased)
 ------------------
 
+- #3098 Fix the layout of the Sample Add form lost on upgrade
 - #3004 Speed up the creation of worksheets with a worksheet template
 - #3097 Fix duplicate categories in the analysis specification listing
 - #3096 Fix moved Dexterity objects are no longer found by UID
