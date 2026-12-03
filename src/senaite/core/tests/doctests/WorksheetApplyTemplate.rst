@@ -981,9 +981,6 @@ removed from the worksheet. Apply the template to a new worksheet first:
     >>> brain.getWorksheetTemplateTitle == title
     True
 
-    >>> brain.getWorksheetTemplateUID == api.get_uid(metadata_template)
-    True
-
     >>> query = {"UID": api.get_uid(worksheet),
     ...          "getWorksheetTemplateTitle": title}
     >>> len(api.search(query, WORKSHEET_CATALOG))
@@ -1002,10 +999,4 @@ Both the index and the metadata of the worksheet are up-to-date:
 
     >>> brain = get_brain(worksheet)
     >>> brain.getWorksheetTemplateTitle
-    ''
-
-    >>> brain.getWorksheetTemplateUID is None
-    True
-
-    >>> brain.getWorksheetTemplateURL
     ''

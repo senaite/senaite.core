@@ -5,6 +5,10 @@ Changelog
 ------------------
 
 - #3088 Fix linking a user overwrites the e-mail address of the contact
+- #3005 Remove unused getWorksheetTemplateUID/URL worksheet catalog columns
+- #3054 Fix Date Sampled requirement with sampling workflow
+- #2931 Fix address widget labels for countries with mixed subdivision types
+- #2789 Show number of samples in Batch listings
 - #3098 Fix the layout of the Sample Add form lost on upgrade
 - #3004 Speed up the creation of worksheets with a worksheet template
 - #3097 Fix duplicate categories in the analysis specification listing

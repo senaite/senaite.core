@@ -49,6 +49,9 @@ from senaite.core.catalog import CLIENT_CATALOG
 from senaite.core.catalog import SAMPLE_CATALOG
 from zope.interface import implements
 
+# Samples in these states are not counted as samples of the batch
+INVALID_SAMPLE_STATES = ("cancelled", "invalid", "rejected")
+
 
 @indexer(IBatch)
 def BatchDate(instance):
@@ -269,6 +272,15 @@ class Batch(ATFolder, ClientAwareMixin):
             sample_progresses = map(lambda s: s.getProgress(), samples)
             total_progress = sum(sample_progresses) / total
         return total_progress
+
+    def getNumberOfSamples(self):
+        """Returns the number of valid samples, without partitions
+        """
+        samples = self.getAnalysisRequestsBrains(isRootAncestor=True)
+        samples = filter(
+            lambda sample: api.get_review_status(sample)
+            not in INVALID_SAMPLE_STATES, samples)
+        return len(samples)
 
 
 registerType(Batch, PROJECTNAME)
