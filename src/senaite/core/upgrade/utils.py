@@ -20,8 +20,10 @@
 
 import json
 import logging
+import os
 import time
 from contextlib import contextmanager
+from xml.dom import minidom
 
 from pkg_resources import parse_version
 
@@ -33,6 +35,7 @@ from bika.lims.interfaces import IAuditable
 from Persistence import PersistentMapping
 from plone.dexterity.fti import DexterityFTI
 from plone.dexterity.fti import register as register_dx_fti
+from plone.app.referenceablebehavior.referenceable import IReferenceable
 from plone.dexterity.interfaces import IDexterityFTI
 from Products.CMFCore.TypesTool import FactoryTypeInformation
 from Products.CMFCore.utils import getToolByName
@@ -482,6 +485,75 @@ def repair_uid_catalog_path(portal, catalog, path):
     logger.info("Re-cataloged '%s' as '%s'" % (path, target))
 
 
+def get_catalog_uids(catalog):
+    """Return the UIDs of the records of a catalog
+
+    Read from the `UID` index, so that no object has to be woken up.
+
+    :param catalog: a catalog tool
+    :returns: set of UIDs, empty if the catalog has no `UID` index
+    """
+    if "UID" not in catalog.indexes():
+        return set()
+    return set(catalog.uniqueValuesFor("UID"))
+
+
+def is_uid_catalog_content(obj):
+    """Check whether the object belongs into the uid_catalog
+
+    Archetypes content always does, Dexterity content only with the
+    referenceable behavior.
+
+    :param obj: the object to check
+    :returns: True if the object is cataloged in the uid_catalog
+    """
+    if api.is_at_content(obj):
+        return True
+    return IReferenceable.providedBy(obj)
+
+
+def get_object_of_catalog_uid(portal, catalog, uid):
+    """Return the object a catalog lists under the given UID
+
+    Records whose path no longer resolves, resolves to an object that can
+    not be loaded, or to an object with another UID, are skipped.
+
+    :param portal: the portal object
+    :param catalog: the catalog that lists the UID
+    :param uid: the UID of the object
+    :returns: the object or None
+    """
+    for brain in catalog.unrestrictedSearchResults(UID=uid):
+        path = brain.getPath()
+        obj = portal.unrestrictedTraverse(path, None)
+        if not api.is_object(obj):
+            continue
+        # traversal acquires, so make sure we got the object the path names
+        if api.get_path(obj) != path:
+            continue
+        if api.get_uid(obj) == uid:
+            return obj
+    return None
+
+
+def restore_uid_catalog_record(portal, uid_catalog, catalog, uid):
+    """Catalog the object of the UID in the uid_catalog
+
+    :param portal: the portal object
+    :param uid_catalog: the uid_catalog tool
+    :param catalog: the catalog that lists the UID
+    :param uid: a UID that is missing in the uid_catalog
+    :returns: the restored object or None
+    """
+    obj = get_object_of_catalog_uid(portal, catalog, uid)
+    if obj is None or not is_uid_catalog_content(obj):
+        return None
+    path = api.get_uid_catalog_path(obj)
+    uid_catalog.catalog_object(obj, path)
+    logger.info("Restored the uid_catalog record of '%s'" % path)
+    return obj
+
+
 def delete_object(obj):
     """delete the object w/o firing events
     """
@@ -598,6 +670,21 @@ def import_typeinfo(tool, profile):
     """
     tool.runImportStepFromProfile(profile, "typeinfo")
     register_missing_dx_ftis()
+
+
+def get_dx_types_of_profile(tool, profile):
+    """Return the ids of the types that the profile defines as Dexterity
+
+    The ids are read from the `types.xml` of the given profile.
+    """
+    path = tool.getProfileInfo(profile)["path"]
+    filename = os.path.join(path, "types.xml")
+    if not os.path.isfile(filename):
+        return []
+    dom = minidom.parse(filename)
+    return [str(node.getAttribute("name"))
+            for node in dom.getElementsByTagName("object")
+            if node.getAttribute("meta_type") == "Dexterity FTI"]
 
 
 def remove_at_portal_types(tool, types_to_remove=[]):

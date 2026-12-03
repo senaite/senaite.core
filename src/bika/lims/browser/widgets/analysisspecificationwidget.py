@@ -205,10 +205,18 @@ class AnalysisSpecificationView(BikaListingView):
                 "portal_type": "AnalysisCategory",
                 "sort_on": "sortable_title",
             })
-            self.categories = [
-                b.Title for b in brains
-                if b.Title in self.found_categories
-            ]
+            self.categories = []
+            for brain in brains:
+                title = brain.Title
+                if title not in self.found_categories:
+                    continue
+                # Two categories can share a title, e.g. a copy that was
+                # deactivated later. A title listed twice renders its
+                # services twice, and the submitted form then holds a
+                # selected service twice and drops another one
+                if title in self.categories:
+                    continue
+                self.categories.append(title)
         else:
             self.categories.sort()
         return items

@@ -74,6 +74,7 @@ from Products.ZCatalog.interfaces import ICatalogBrain
 from senaite.core.events.lifecycle import AfterAPICreatedObjectEvent
 from senaite.core.interfaces import IContact
 from senaite.core.interfaces import IContacts
+from senaite.core.interfaces import ISenaiteCatalogObject
 from senaite.core.interfaces import ITemporaryObject
 from z3c.form.validator import Data as ValidatorData
 from zope import globalrequest
@@ -504,6 +505,12 @@ def move_object(obj, destination, check_constraints=True):
     notifyContainerModified(origin)
     notifyContainerModified(destination)
 
+    # `delete` removed the uid_catalog record of the object. The moved
+    # handler of `plone.app.referenceablebehavior` only re-catalogs a record
+    # it still finds, so a Dexterity object would no longer be found by UID
+    uid_catalog = get_tool(UID_CATALOG)
+    uid_catalog.catalog_object(obj, get_uid_catalog_path(obj))
+
     # make ownership implicit if possible, so it acquires the permissions from
     # the container
     obj.manage_changeOwnershipType(explicit=0)
@@ -587,37 +594,48 @@ def reindex(obj, idxs=None, cols=None):
 
     Only the indexes with the names passed-in through `idxs` are reindexed, or
     all of them when `idxs` is None. Catalogs that do not have any of these
-    indexes are skipped. The `uid_catalog` is taken into account as well,
-    although the object is not registered to it.
+    indexes are skipped.
 
     The same applies to the metadata: all the columns of the object are
     recomputed when `cols` is None, and only those with the names passed-in
     otherwise. Recomputing only some columns is way cheaper for objects with
     expensive metadata (e.g. samples), as long as the caller knows which ones
     are affected by the change. Pass an empty list to not touch the metadata.
+    Catalogs that cannot recompute single columns (e.g. `portal_catalog`)
+    recompute all of them when any of the names passed-in is amongst them.
 
-    Note that when neither `idxs` nor `cols` are passed-in, the object is
-    reindexed with `reindexObject`, that only refreshes the record of the
-    `uid_catalog` for AT contents. Use `catalog_object` when the record of a DX
-    content has to be refreshed in the `uid_catalog` too.
+    Both `idxs` and `cols` accept a single name as well.
+
+    Note the `uid_catalog` is left untouched, cause it only needs to be updated
+    when an object is created, moved or deleted.
+
+    Note as well that, unless neither `idxs` nor `cols` are passed-in, the
+    object is catalogued directly and not through the indexing queue. The
+    `IPortalCatalogQueueProcessor` utilities (e.g. to mirror objects into an
+    external database) are therefore not notified of the change. Use
+    `reindexObject` when an external index has to follow the change.
 
     :param obj: object to reindex
     :type obj: ATContentType/DexterityContentType
-    :param idxs: names of the indexes to reindex. All of them when None
-    :param cols: names of the metadata columns to recompute. All of them when
-        None, none of them when empty
+    :param idxs: name or names of the indexes to reindex. All of them when None
+    :param cols: name or names of the metadata columns to recompute. All of
+        them when None, none of them when empty
     """
+    # a single name is iterated character by character otherwise
+    if is_string(idxs):
+        idxs = [idxs]
+    if is_string(cols):
+        cols = [cols]
+
     if idxs is None and cols is None:
         obj.reindexObject()
         return
 
-    # the uid_catalog is not amongst the catalogs the object is registered to,
-    # but it keeps a record of the object as well
-    catalogs = get_catalogs_for(obj) + [get_tool(UID_CATALOG)]
-
-    for catalog in catalogs:
-        indexes = idxs
-        if idxs is not None:
+    for catalog in get_catalogs_for(obj):
+        if idxs is None:
+            # all the indexes of this catalog
+            indexes = list(catalog.indexes())
+        else:
             indexes = [name for name in idxs if name in catalog.indexes()]
             if not indexes:
                 # this catalog has none of these indexes
@@ -628,25 +646,12 @@ def reindex(obj, idxs=None, cols=None):
         metadata = 1
         if cols is not None:
             metadata = [name for name in cols if name in catalog.schema()]
+            if not ISenaiteCatalogObject.providedBy(catalog):
+                # plain catalogs take `update_metadata` as a boolean, and
+                # recompute all the columns when it is truthy
+                metadata = 1 if metadata else 0
 
-        if not indexes and not metadata:
-            # nothing to reindex or to recompute in this catalog
-            continue
-
-        uid = None
-        if catalog.id == UID_CATALOG:
-            # the uid_catalog keeps the records of AT contents with a path
-            # relative to the portal root, while those of DX contents are kept
-            # with the absolute path, same as `catalog_object` does
-            path = obj.getPhysicalPath()
-            uid = "/".join(path)
-            if is_at_content(obj):
-                uid = getRelURL(catalog, path)
-
-        # Note we do not pass the uid for the rest of catalogs on purpose, so
-        # each one resolves it from the physical path of the object, exactly as
-        # it does when the object is reindexed
-        catalog.catalog_object(obj, uid, idxs=indexes, update_metadata=metadata)
+        catalog.catalog_object(obj, idxs=indexes, update_metadata=metadata)
 
 
 def delete(obj, check_permissions=True, suppress_events=False):

@@ -19,7 +19,9 @@
 # Some rights reserved, see README and LICENSE.
 
 
+import copy
 import json
+from collections import Counter
 from datetime import timedelta
 
 import six
@@ -27,6 +29,8 @@ import transaction
 from bika.lims import api
 from bika.lims.api import safe_unicode as u
 from bika.lims.api import snapshot as snap_api
+from bika.lims.browser.analysisrequest.add2 import \
+    AR_CONFIGURATION_STORAGE
 from bika.lims.browser.fields.uidreferencefield import get_backreferences
 from bika.lims.browser.fields.uidreferencefield import \
     get_storage as get_at_backref_storage
@@ -34,6 +38,7 @@ from bika.lims.interfaces import IAuditable
 from bika.lims.interfaces import IDetachedPartition
 from bika.lims.interfaces import IInvalidated
 from bika.lims.workflow.analysisrequest import do_action_to_analyses
+from BTrees.OOBTree import OOBTree
 from senaite.core.interfaces import IDispatched
 from bika.lims.utils import tmpID
 from persistent.list import PersistentList
@@ -83,6 +88,7 @@ from senaite.core.upgrade.utils import UpgradeUtils
 from senaite.core.upgrade.utils import blob_to_named_file
 from senaite.core.upgrade.utils import copy_snapshots
 from senaite.core.upgrade.utils import delete_object
+from senaite.core.upgrade.utils import get_catalog_uids
 from senaite.core.upgrade.utils import import_typeinfo
 from senaite.core.upgrade.utils import is_stale_uid_catalog_path
 from senaite.core.upgrade.utils import iter_senaite_catalogs
@@ -90,6 +96,7 @@ from senaite.core.upgrade.utils import permanently_allow_type_for
 from senaite.core.upgrade.utils import rebuild_index
 from senaite.core.upgrade.utils import remove_at_portal_types
 from senaite.core.upgrade.utils import repair_uid_catalog_path
+from senaite.core.upgrade.utils import restore_uid_catalog_record
 from senaite.core.upgrade.utils import temporary_allow_type
 from senaite.core.upgrade.utils import temporary_type_info
 from senaite.core.upgrade.utils import uncatalog_object
@@ -373,6 +380,72 @@ def remove_stale_uid_catalog_records(tool):
         repair_uid_catalog_path(portal, catalog, path)
 
     logger.info("Removing stale uid_catalog records [DONE]")
+
+
+@upgradestep(product, version)
+def move_sample_add_form_layout(tool):
+    """Move the layout of the Sample Add form to the senaite setup
+
+    The order and the visibility of the fields of the Sample Add form are
+    stored in an annotation. The form reads it from the senaite setup since
+    the settings were moved there (#2821), but the annotation stayed in
+    `bika_setup`, so the form fell back to the default layout.
+
+    The layout is moved when the senaite setup has none, or an empty one,
+    as the form creates an empty layout when it reads none. A layout saved
+    in the senaite setup since is kept, as it is the one in use.
+    """
+    logger.info("Moving the layout of the Sample Add form ...")
+    old_annotations = IAnnotations(api.get_bika_setup())
+    new_annotations = IAnnotations(api.get_senaite_setup())
+
+    layout = old_annotations.get(AR_CONFIGURATION_STORAGE)
+    if not layout:
+        logger.info("No layout in bika_setup [SKIP]")
+    elif new_annotations.get(AR_CONFIGURATION_STORAGE):
+        logger.warn("Layout in the senaite setup already, the one of "
+                    "bika_setup is not used [SKIP]")
+    else:
+        items = copy.deepcopy(dict(layout))
+        new_annotations[AR_CONFIGURATION_STORAGE] = OOBTree(items)
+        del old_annotations[AR_CONFIGURATION_STORAGE]
+
+    logger.info("Moving the layout of the Sample Add form [DONE]")
+
+
+@upgradestep(product, version)
+def restore_missing_uid_catalog_records(tool):
+    """Catalog the objects that are missing in the uid_catalog
+
+    `api.move_object` removed the uid_catalog record of a moved Dexterity
+    object without adding a new one. Such an object is no longer found by
+    its UID, and every reference to it looks broken.
+
+    The UIDs of the other catalogs are compared with the ones of the
+    uid_catalog, so only the objects behind a missing UID are woken up.
+    Objects that do not belong into the uid_catalog and records of objects
+    that no longer exist are left alone.
+    """
+    logger.info("Restoring missing uid_catalog records ...")
+
+    portal = tool.aq_inner.aq_parent
+    uid_catalog = api.get_tool("uid_catalog", context=portal)
+    known = get_catalog_uids(uid_catalog)
+    catalogs = list(iter_senaite_catalogs())
+    catalogs.append(api.get_tool("portal_catalog", context=portal))
+    restored = Counter()
+
+    for catalog in catalogs:
+        missing = get_catalog_uids(catalog) - known
+        for uid in missing:
+            obj = restore_uid_catalog_record(portal, uid_catalog, catalog, uid)
+            if obj is not None:
+                restored[api.get_portal_type(obj)] += 1
+        known.update(missing)
+
+    logger.info("Restored %s uid_catalog records: %s" % (
+        sum(restored.values()), dict(restored)))
+    logger.info("Restoring missing uid_catalog records [DONE]")
 
 
 @upgradestep(product, version)
