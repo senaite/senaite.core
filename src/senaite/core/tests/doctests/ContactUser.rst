@@ -321,6 +321,17 @@ The e-mail address of the user is not changed:
     >>> user5.getProperty("email")
     'user-5@example.com'
 
+Unlinking the user keeps the e-mail address of the contact:
+
+    >>> contact4.unlinkUser()
+    True
+
+    >>> contact4.getUsername()
+    ''
+
+    >>> contact4.getEmailAddress()
+    'contact-4@lab.example.com'
+
 
 LabContact users
 ----------------

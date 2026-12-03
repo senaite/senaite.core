@@ -368,11 +368,9 @@ class Contact(Person):
         logger.info("Unlinked Contact UID from User {}"
                     .format(user.getProperty(CONTACT_UID_KEY, "")))
 
-        # Unset the Username
+        # Unset the Username. Note the e-mail address is kept, as it might be
+        # the own one of the contact
         self.setUsername("")
-
-        # Unset the Email
-        self.setEmailAddress("")
 
         # revoke the owner role
         sec_api.revoke_local_roles_for(self, roles=["Owner"], user=user)
