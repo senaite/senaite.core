@@ -5,6 +5,7 @@ Changelog
 ------------------
 
 - #3054 Fix Date Sampled requirement with sampling workflow
+- #2931 Fix address widget labels for countries with mixed subdivision types
 - #2789 Show number of samples in Batch listings
 - #3098 Fix the layout of the Sample Add form lost on upgrade
 - #3004 Speed up the creation of worksheets with a worksheet template
