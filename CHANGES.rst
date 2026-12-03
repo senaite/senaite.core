@@ -4,6 +4,7 @@ Changelog
 2.7.0 (unreleased)
 ------------------
 
+- #3088 Fix linking a user overwrites the e-mail address of the contact
 - #3005 Remove unused getWorksheetTemplateUID/URL worksheet catalog columns
 - #3054 Fix Date Sampled requirement with sampling workflow
 - #2931 Fix address widget labels for countries with mixed subdivision types

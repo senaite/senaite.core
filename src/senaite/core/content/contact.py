@@ -328,8 +328,9 @@ class Contact(Person):
         # Set the Username
         self.setUsername(user.getId())
 
-        # Update the Email address from the user
-        self.setEmailAddress(user.getProperty("email"))
+        # Take the e-mail address of the user, unless the contact has its own
+        if not self.getEmailAddress():
+            self.setEmailAddress(user.getProperty("email"))
 
         # set the Fullname of the User
         user.setProperties(fullname=self.Title())
@@ -367,11 +368,9 @@ class Contact(Person):
         logger.info("Unlinked Contact UID from User {}"
                     .format(user.getProperty(CONTACT_UID_KEY, "")))
 
-        # Unset the Username
+        # Unset the Username. Note the e-mail address is kept, as it might be
+        # the own one of the contact
         self.setUsername("")
-
-        # Unset the Email
-        self.setEmailAddress("")
 
         # revoke the owner role
         sec_api.revoke_local_roles_for(self, roles=["Owner"], user=user)
