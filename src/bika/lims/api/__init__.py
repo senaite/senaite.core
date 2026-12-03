@@ -604,15 +604,29 @@ def reindex(obj, idxs=None, cols=None):
     Catalogs that cannot recompute single columns (e.g. `portal_catalog`)
     recompute all of them when any of the names passed-in is amongst them.
 
+    Both `idxs` and `cols` accept a single name as well.
+
     Note the `uid_catalog` is left untouched, cause it only needs to be updated
     when an object is created, moved or deleted.
 
+    Note as well that, unless neither `idxs` nor `cols` are passed-in, the
+    object is catalogued directly and not through the indexing queue. The
+    `IPortalCatalogQueueProcessor` utilities (e.g. to mirror objects into an
+    external database) are therefore not notified of the change. Use
+    `reindexObject` when an external index has to follow the change.
+
     :param obj: object to reindex
     :type obj: ATContentType/DexterityContentType
-    :param idxs: names of the indexes to reindex. All of them when None
-    :param cols: names of the metadata columns to recompute. All of them when
-        None, none of them when empty
+    :param idxs: name or names of the indexes to reindex. All of them when None
+    :param cols: name or names of the metadata columns to recompute. All of
+        them when None, none of them when empty
     """
+    # a single name is iterated character by character otherwise
+    if is_string(idxs):
+        idxs = [idxs]
+    if is_string(cols):
+        cols = [cols]
+
     if idxs is None and cols is None:
         obj.reindexObject()
         return

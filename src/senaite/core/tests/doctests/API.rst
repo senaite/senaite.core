@@ -2778,6 +2778,70 @@ The `uid_catalog` is left untouched, cause the UID of an object never changes:
     >>> len(uc(UID=api.get_uid(copper)))
     1
 
+A single name can be passed-in for both the indexes and the columns:
+
+    >>> copper.setKeyword("Sn")
+    >>> api.reindex(copper, idxs="getKeyword", cols="getKeyword")
+
+    >>> len(api.get_tool(SETUP_CATALOG)(getKeyword="Sn"))
+    1
+
+    >>> get_brain(copper, SETUP_CATALOG).getKeyword
+    'Sn'
+
+The object is catalogued directly when the indexes or the columns are
+restricted, so the utilities of the indexing queue are not notified. Let's
+register one that keeps track of the objects it gets:
+
+    >>> from Products.CMFCore.indexing import processQueue
+    >>> from Products.CMFCore.interfaces import IPortalCatalogQueueProcessor
+    >>> from zope.component import getGlobalSiteManager
+    >>> from zope.interface import implementer
+
+    >>> @implementer(IPortalCatalogQueueProcessor)
+    ... class QueueProcessor(object):
+    ...     def __init__(self):
+    ...         self.reindexed = []
+    ...     def index(self, obj, attributes=None):
+    ...         pass
+    ...     def reindex(self, obj, attributes=None, update_metadata=1):
+    ...         self.reindexed.append(api.get_uid(obj))
+    ...     def unindex(self, obj):
+    ...         pass
+    ...     def begin(self):
+    ...         pass
+    ...     def commit(self):
+    ...         pass
+    ...     def abort(self):
+    ...         pass
+
+    >>> processor = QueueProcessor()
+    >>> sm = getGlobalSiteManager()
+    >>> sm.registerUtility(processor, IPortalCatalogQueueProcessor,
+    ...                    name="queue-processor")
+
+The processor does not get the object with a restricted reindex:
+
+    >>> api.reindex(copper, idxs=["getKeyword"], cols=["getKeyword"])
+    >>> processQueue()
+    0
+
+    >>> api.get_uid(copper) in processor.reindexed
+    False
+
+But it does when the object is reindexed without restrictions:
+
+    >>> api.reindex(copper)
+    >>> processQueue()
+    1
+
+    >>> api.get_uid(copper) in processor.reindexed
+    True
+
+    >>> sm.unregisterUtility(processor, IPortalCatalogQueueProcessor,
+    ...                      name="queue-processor")
+    True
+
 
 Recursive (un)cataloging
 ........................
