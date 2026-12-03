@@ -505,6 +505,12 @@ def move_object(obj, destination, check_constraints=True):
     notifyContainerModified(origin)
     notifyContainerModified(destination)
 
+    # `delete` removed the uid_catalog record of the object. The moved
+    # handler of `plone.app.referenceablebehavior` only re-catalogs a record
+    # it still finds, so a Dexterity object would no longer be found by UID
+    uid_catalog = get_tool(UID_CATALOG)
+    uid_catalog.catalog_object(obj, get_uid_catalog_path(obj))
+
     # make ownership implicit if possible, so it acquires the permissions from
     # the container
     obj.manage_changeOwnershipType(explicit=0)
