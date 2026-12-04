@@ -57,6 +57,7 @@ from senaite.core.api.catalog import add_column
 from senaite.core.api.catalog import del_column
 from senaite.core.api.catalog import del_index
 from senaite.core.api.catalog import get_loaded_object
+from senaite.core.api.catalog import get_loaded_object_by_path
 from senaite.core.api.catalog import reindex_index
 from senaite.core.catalog import ANALYSIS_CATALOG
 from senaite.core.catalog import ATTACHMENTS_CATALOG
@@ -3240,13 +3241,18 @@ def reindex_client_tree_allowed_roles():
         catalog = api.get_tool(catalog_id, default=None)
         if catalog is None:
             continue
-        # An empty query returns no results at all, list every entry
-        brains = catalog.searchAll()
-        for brain in brains:
-            uid = getattr(brain, "UID", None)
-            if uid and uid in seen:
+        # Walk the paths of the catalog, never its entries: `searchAll`
+        # reads the metadata records by position, which walks the record
+        # buckets from the first one on every read the ZODB cache cannot
+        # serve. On a catalog with more buckets than the cache holds, as
+        # the analyses one in production, the walk repeats after every
+        # savepoint and the step takes weeks instead of hours
+        paths = list(catalog._catalog.uids.keys())
+        for path in paths:
+            if path in seen:
                 continue
-            obj = get_loaded_object(brain)
+            seen.add(path)
+            obj = get_loaded_object_by_path(path, unrestricted=True)
             if obj is None:
                 continue
             if not (IClient.providedBy(obj)
@@ -3266,8 +3272,6 @@ def reindex_client_tree_allowed_roles():
                 # troubleshooting but do not interrupt the upgrade.
                 logger.debug(
                     "_p_deactivate failed on %r: %s" % (obj, exc))
-            if uid:
-                seen.add(uid)
             total += 1
             if total % REINDEX_BATCH_SIZE == 0:
                 transaction.savepoint(optimistic=True)
