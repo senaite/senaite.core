@@ -333,6 +333,20 @@ Removing a label updates the index — `client1` drops out of the
     >>> client1.UID() in [b.UID for b in labels_brains]
     False
 
+Removing the last label removes the object from the label catalog, so
+it is no longer listed as a labeled object:
+
+    >>> from senaite.core.catalog import LABEL_CATALOG
+    >>> label_catalog = api.get_tool(LABEL_CATALOG)
+    >>> len(label_catalog(UID=client1.UID()))
+    1
+
+    >>> del_obj_labels(client1, get_obj_labels(client1))
+    ()
+
+    >>> len(label_catalog(UID=client1.UID()))
+    0
+
 
 Renaming a Label cascades to all labeled contents
 .................................................
