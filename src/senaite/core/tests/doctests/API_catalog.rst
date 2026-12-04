@@ -353,6 +353,40 @@ permissions of the current user:
     True
     >>> login(portal, TEST_USER_NAME)
 
+Code that walks the paths of a catalog rather than its entries loads the
+objects with `get_loaded_object_by_path`. Walking the entries of a large
+catalog reads its metadata records, which can take far longer than the work
+done with the objects:
+
+    >>> path = brain.getPath()
+    >>> path in capi.get_catalog(SETUP_CATALOG)._catalog.uids
+    True
+    >>> capi.get_loaded_object_by_path(path) == obj
+    True
+
+An upgrade step anyone may run gets the object without checking the
+permissions of the current user:
+
+    >>> logout()
+    >>> capi.get_loaded_object_by_path(path)
+    Traceback (most recent call last):
+    ...
+    Unauthorized: ...
+
+    >>> capi.get_loaded_object_by_path(path, unrestricted=True) == obj
+    True
+    >>> login(portal, TEST_USER_NAME)
+
+An object that is gone returns `None`, without a log entry:
+
+    >>> count = len(capi.get_damaged_objects())
+    >>> capi.get_loaded_object_by_path(path + "-gone") is None
+    True
+    >>> capi.get_loaded_object_by_path("/plone/gone/W-0001") is None
+    True
+    >>> len(capi.get_damaged_objects()) == count
+    True
+
 
 Damaged objects in an upgrade step
 ..................................
