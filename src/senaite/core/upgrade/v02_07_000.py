@@ -1346,6 +1346,19 @@ def get_destination_folder(folder_id):
     return folder
 
 
+def move_children(src, target):
+    """Move the contents of the source object into the target object
+
+    Cut and paste checks the permission to delete objects in the source,
+    which the workflows of some containers grant to nobody (e.g. the client
+    contacts acquire it from the clients folder). A migration has to move
+    the contents whatever the permissions, as the worksheets and methods
+    migrations do.
+    """
+    for child in src.objectValues():
+        api.move_object(child, target, check_constraints=False)
+
+
 @upgradestep(product, version)
 def migrate_contacts_to_dx(tool):
     """Migrate Contact objects from Archetypes to Dexterity
@@ -1486,8 +1499,7 @@ def migrate_contact_to_dx(src, destination=None):
 
     # move eventual contents from source to target
     if api.is_folderish(src):
-        cp = src.manage_cutObjects(ids=src.objectIds())
-        target.manage_pasteObjects(cp)
+        move_children(src, target)
 
     # uncatalog the source object
     migrator.uncatalog_object(src)
@@ -1735,8 +1747,7 @@ def migrate_multifile_to_dx(src, destination=None):
 
     # move eventual contents from source to target
     if api.is_folderish(src):
-        cp = src.manage_cutObjects(ids=src.objectIds())
-        target.manage_pasteObjects(cp)
+        move_children(src, target)
 
     # uncatalog the source object
     migrator.uncatalog_object(src)
@@ -2479,9 +2490,7 @@ def migrate_arreport_to_dx(src, destination=None):
 
     # move eventual contents from source to target
     if api.is_folderish(src):
-        if src.objectIds():
-            cp = src.manage_cutObjects(ids=src.objectIds())
-            target.manage_pasteObjects(cp)
+        move_children(src, target)
 
     # uncatalog the source object
     migrator.uncatalog_object(src)
