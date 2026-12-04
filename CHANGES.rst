@@ -5,6 +5,7 @@ Changelog
 ------------------
 
 - #3100 Fix moving the contents of objects migrated to Dexterity
+- #3099 Fix the label catalog keeps objects whose last label was removed
 - #3088 Fix linking a user overwrites the e-mail address of the contact
 - #3005 Remove unused getWorksheetTemplateUID/URL worksheet catalog columns
 - #3054 Fix Date Sampled requirement with sampling workflow
