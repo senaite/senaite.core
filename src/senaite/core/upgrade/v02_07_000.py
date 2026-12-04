@@ -1346,7 +1346,6 @@ def get_destination_folder(folder_id):
     return folder
 
 
-@upgradestep(product, version)
 def move_children(src, target):
     """Move the contents of the source object into the target object
 
@@ -1360,6 +1359,7 @@ def move_children(src, target):
         api.move_object(child, target, check_constraints=False)
 
 
+@upgradestep(product, version)
 def migrate_contacts_to_dx(tool):
     """Migrate Contact objects from Archetypes to Dexterity
     """
