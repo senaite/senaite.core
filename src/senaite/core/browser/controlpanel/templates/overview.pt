@@ -16,8 +16,10 @@
       <h1 class="documentFirstHeading"
           i18n:translate="">Site Setup</h1>
 
-      <p class="documentDescription text-secondary" i18n:translate="description_control_panel">
-        Configuration area for Plone and add-on Products.
+      <p class="documentDescription text-secondary"
+         i18n:domain="senaite.core"
+         i18n:translate="">
+        Configuration area for SENAITE and its add-ons.
       </p>
 
       <div class="portalMessage warning alert alert-warning"
@@ -154,25 +156,22 @@
 
       <p tal:condition="not:view/is_dev_mode"
          class="discreet text-muted small"
-         i18n:translate="description_production_mode">
-        You are running in "production mode". This is the preferred mode of
-        operation for a live Plone site, but means that some
-        configuration changes will not take effect until your server is
-        restarted or a product refreshed. If this is a development instance,
-        and you want to enable debug mode, stop the server, set 'debug-mode=on'
-        in your buildout.cfg, re-run bin/buildout and then restart the server
-        process.
+         i18n:domain="senaite.core"
+         i18n:translate="">
+        You are running in "production mode". Some configuration changes
+        take effect only after a restart of the server. To enable the debug
+        mode on a development instance, set 'debug-mode=on' in the buildout
+        configuration, run buildout again and restart the server.
       </p>
 
       <p tal:condition="view/is_dev_mode"
          class="discreet text-muted small"
-         i18n:translate="description_debug_mode">
-        You are running in "debug mode". This mode is intended for sites that
-        are under development. This allows many configuration changes to be
-        immediately visible, but will make your site run more slowly. To turn
-        off debug mode, stop the server, set 'debug-mode=off' in your
-        buildout.cfg, re-run bin/buildout and then restart the server
-        process.
+         i18n:domain="senaite.core"
+         i18n:translate="">
+        You are running in "debug mode". This mode is intended for
+        development: configuration changes are visible immediately, but the
+        site runs slower. To turn it off, set 'debug-mode=off' in the
+        buildout configuration, run buildout again and restart the server.
       </p>
 
     </div>

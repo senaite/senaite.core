@@ -3,6 +3,15 @@
     xmlns:genericsetup="http://namespaces.zope.org/genericsetup">
 
   <genericsetup:upgradeStep
+      title="SENAITE.CORE 2.7.0: Clean up the site setup"
+      description="Hide the markup control panel and move the actions
+                   control panel to the advanced section"
+      source="2772"
+      destination="2773"
+      handler=".v02_07_000.import_controlpanel"
+      profile="senaite.core:default"/>
+
+  <genericsetup:upgradeStep
       title="SENAITE.CORE 2.7.0: Remove unused worksheet template columns"
       description="Drop the getWorksheetTemplateUID and getWorksheetTemplateURL
                    metadata columns from the worksheet catalog, that are not
