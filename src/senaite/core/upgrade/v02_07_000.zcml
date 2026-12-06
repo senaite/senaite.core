@@ -4,8 +4,9 @@
 
   <genericsetup:upgradeStep
       title="SENAITE.CORE 2.7.0: Clean up the site setup"
-      description="Hide the markup control panel and move the actions
-                   control panel to the advanced section"
+      description="Hide the markup control panel, move the actions control
+                   panel to the advanced section and the SENAITE registry to
+                   the general section"
       source="2772"
       destination="2773"
       handler=".v02_07_000.import_controlpanel"

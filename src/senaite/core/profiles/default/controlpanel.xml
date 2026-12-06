@@ -8,7 +8,7 @@
       title="SENAITE Registry"
       action_id="senaite.core.registry"
       appId="senaite.core"
-      category="Products"
+      category="plone-general"
       condition_expr=""
       icon_expr="string:++plone++senaite.core.static/assets/svg/setup.svg"
       url_expr="string:${portal_url}/@@senaite-controlpanel"
