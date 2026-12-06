@@ -4,6 +4,7 @@ Changelog
 2.7.0 (unreleased)
 ------------------
 
+- #3102 Clean up the site setup
 - #3101 Fix the reindex of client-tree content rereading the catalog metadata
 - #3100 Fix moving the contents of objects migrated to Dexterity
 - #3099 Fix the label catalog keeps objects whose last label was removed
