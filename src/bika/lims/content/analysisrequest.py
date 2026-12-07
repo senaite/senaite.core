@@ -1695,14 +1695,14 @@ class AnalysisRequest(BaseFolder, ClientAwareMixin):
         if batch:
             return batch.UID()
 
-    @security.public
+    @security.protected(FieldEditBatch)
     def setBatch(self, value=None):
         original_value = self.Schema().getField('Batch').get(self)
         if original_value != value:
             self.Schema().getField('Batch').set(self, value)
             self.reindex_analyses(["getBatchUID"])
 
-    @security.public
+    @security.protected(FieldEditSamplePoint)
     def setSamplePoint(self, value):
         """Sets the sample point, and keeps the analyses of the sample in
         step in the catalog, where they are searched by it
@@ -1713,6 +1713,7 @@ class AnalysisRequest(BaseFolder, ClientAwareMixin):
         if field.getRaw(self) != original_value:
             self.reindex_analyses(["getSamplePointUID"])
 
+    @security.private
     def reindex_analyses(self, idxs):
         """Reindex the analyses of this sample in the indexes that take
         their value from it
