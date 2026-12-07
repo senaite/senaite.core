@@ -97,6 +97,12 @@
   <!-- RoutineAnalysis Indexer -->
   <adapter name="has_calculation" factory=".routineanalysis.has_calculation"/>
 
+  <!-- Results of analyses of every kind, routine, duplicate and reference -->
+  <adapter name="numeric_result" factory=".analysisresult.numeric_result"/>
+  <adapter name="detection_limit" factory=".analysisresult.detection_limit"/>
+  <adapter name="results_range" factory=".analysisresult.results_range"/>
+  <adapter name="is_out_of_range" factory=".analysisresult.is_out_of_range"/>
+
   <!-- Setup indexer -->
   <adapter name="category_uid" factory=".senaitesetup.category_uid"/>
   <adapter name="department_id" factory=".senaitesetup.department_id"/>
