@@ -3,6 +3,18 @@
     xmlns:genericsetup="http://namespaces.zope.org/genericsetup">
 
   <genericsetup:upgradeStep
+      title="SENAITE.CORE 2.7.0: Index analyses by sample and result"
+      description="Add indexes of the sample point, the batch and the date
+                   sampled of the sample, of whether the result is out of
+                   range and of who submitted it, and metadata of the result
+                   as a number, at a detection limit and against its range.
+                   Every analysis is loaded and cataloged once."
+      source="2772"
+      destination="2773"
+      handler=".v02_07_000.index_analyses_by_sample_and_result"
+      profile="senaite.core:default"/>
+
+  <genericsetup:upgradeStep
       title="SENAITE.CORE 2.7.0: Remove unused worksheet template columns"
       description="Drop the getWorksheetTemplateUID and getWorksheetTemplateURL
                    metadata columns from the worksheet catalog, that are not

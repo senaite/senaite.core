@@ -1700,6 +1700,25 @@ class AnalysisRequest(BaseFolder, ClientAwareMixin):
         original_value = self.Schema().getField('Batch').get(self)
         if original_value != value:
             self.Schema().getField('Batch').set(self, value)
+            self.reindex_analyses(["getBatchUID"])
+
+    @security.public
+    def setSamplePoint(self, value):
+        """Sets the sample point, and keeps the analyses of the sample in
+        step in the catalog, where they are searched by it
+        """
+        field = self.getField("SamplePoint")
+        original_value = field.getRaw(self)
+        field.set(self, value)
+        if field.getRaw(self) != original_value:
+            self.reindex_analyses(["getSamplePointUID"])
+
+    def reindex_analyses(self, idxs):
+        """Reindex the analyses of this sample in the indexes that take
+        their value from it
+        """
+        for analysis in self.objectValues("Analysis"):
+            analysis.reindexObject(idxs=idxs)
 
     def getDefaultMemberDiscount(self):
         """Compute default member discount if it applies
@@ -2473,6 +2492,7 @@ class AnalysisRequest(BaseFolder, ClientAwareMixin):
         analysis requests
         """
         self.Schema().getField('DateSampled').set(self, value)
+        self.reindex_analyses(["getDateSampled"])
         for secondary in self.getSecondaryAnalysisRequests():
             secondary.setDateSampled(value)
             secondary.reindexObject(idxs="getDateSampled")

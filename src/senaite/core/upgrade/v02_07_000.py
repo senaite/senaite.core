@@ -448,6 +448,58 @@ def restore_missing_uid_catalog_records(tool):
         sum(restored.values()), dict(restored)))
     logger.info("Restoring missing uid_catalog records [DONE]")
 
+
+# Indexes the analyses are searched by: fields of their sample, whether
+# their result is out of range, and who submitted it (id, type)
+NEW_ANALYSIS_INDEXES = (
+    ("getSamplePointUID", "FieldIndex"),
+    ("getBatchUID", "FieldIndex"),
+    ("getDateSampled", "DateIndex"),
+    ("is_out_of_range", "BooleanIndex"),
+    ("getSubmittedBy", "FieldIndex"),
+)
+
+# Metadata of the result: as a number, at a detection limit, against the
+# range of its specification
+NEW_ANALYSIS_COLUMNS = (
+    "numeric_result",
+    "detection_limit",
+    "results_range",
+    "is_out_of_range",
+)
+
+
+@upgradestep(product, version)
+def index_analyses_by_sample_and_result(tool):
+    """Index the analyses by fields of their sample and of their result
+
+    Every analysis is loaded once and cataloged once, in the new indexes
+    and with all its metadata, which takes the new columns along. Filling
+    each index on its own would load every analysis once per index.
+    """
+    catalog = api.get_tool(ANALYSIS_CATALOG)
+    for index, index_type in NEW_ANALYSIS_INDEXES:
+        add_catalog_index(catalog, index, "", index_type)
+    for column in NEW_ANALYSIS_COLUMNS:
+        add_catalog_column(catalog, column)
+
+    indexes = [index for index, index_type in NEW_ANALYSIS_INDEXES]
+    total = len(catalog)
+    logger.info("Indexing %s analyses by sample and result ..." % total)
+    for num, brain in enumerate(catalog.getAllBrains(), start=1):
+        obj = brain._unrestrictedGetObject()
+        if obj is None:
+            continue
+        catalog.catalog_object(obj, brain.getPath(), idxs=indexes,
+                               update_metadata=1)
+        # Keep the memory of a large catalog in bounds
+        obj._p_deactivate()
+        if num % 1000 == 0:
+            logger.info("  ... indexed %s/%s analyses" % (num, total))
+            transaction.savepoint(optimistic=True)
+    logger.info("Indexing %s analyses by sample and result [DONE]" % total)
+
+
 @upgradestep(product, version)
 def remove_worksheet_template_columns(tool):
     """Drop the `getWorksheetTemplateUID` and `getWorksheetTemplateURL`
