@@ -33,3 +33,14 @@
     background-color: $gray-200;
     color: #2d5e77;
 }
+
+/* Site Setup: highlight only the border of the entries on hover */
+.site-setup .btn-outline-secondary {
+  &:hover,
+  &:focus,
+  &:not(:disabled):not(.disabled):active {
+    background-color: transparent;
+    border-color: $primary;
+    color: $secondary;
+  }
+}

@@ -94,7 +94,7 @@
         </span>
       </div>
 
-      <div class="mt-4">
+      <div class="site-setup mt-4">
 
         <tal:category tal:repeat="category view/categories">
           <section class="border-top py-3"
