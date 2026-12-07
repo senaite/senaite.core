@@ -94,23 +94,25 @@
         </span>
       </div>
 
-      <div class="site-setup">
+      <div class="mt-4">
 
         <tal:category tal:repeat="category view/categories">
-          <section class="site-setup-category"
+          <section class="border-top py-3"
                    tal:define="sublist python:view.sublists(category.get('id'))"
                    tal:condition="sublist">
-            <h2 class="site-setup-category-title"
+            <h2 class="h6 font-weight-bold mb-2"
                 tal:content="category/title"
                 i18n:translate="">Category</h2>
-            <ul class="site-setup-items">
+            <ul class="list-unstyled row row-cols-1 row-cols-sm-2
+                       row-cols-lg-3 row-cols-xl-5 mb-0">
               <tal:actions tal:repeat="action sublist">
-                <li tal:condition="action/visible">
+                <li class="col mb-2" tal:condition="action/visible">
                   <a href="#"
-                     class="site-setup-item"
+                     class="btn btn-outline-secondary btn-block text-left"
                      tal:attributes="href action/url">
-                    <i aria-hidden="true"
-                       tal:attributes="class python:view.icon_for(action)"></i>
+                    <span class="mr-2" aria-hidden="true">
+                      <i tal:attributes="class python:view.icon_for(action)"></i>
+                    </span>
                     <span tal:content="action/title"
                           i18n:translate="">Title</span>
                   </a>
@@ -120,15 +122,15 @@
           </section>
         </tal:category>
 
-        <section class="site-setup-category site-setup-versions">
-          <h2 class="site-setup-category-title"
+        <section class="border-top py-3 small">
+          <h2 class="h6 font-weight-bold mb-2"
               i18n:translate="heading_version_overview">Version Overview</h2>
-          <div class="site-setup-version-lists">
-            <ul class="site-setup-version-list">
+          <div class="d-flex flex-wrap">
+            <ul class="list-unstyled mr-5 mb-2">
               <li tal:repeat="version view/senaite_versions"
                   tal:content="version">Version</li>
             </ul>
-            <ul class="site-setup-version-list site-setup-platform">
+            <ul class="list-unstyled text-muted mb-2">
               <li tal:repeat="version view/version_overview"
                   tal:content="version">Version</li>
               <tal:server tal:define="server_info view/server_info;
@@ -147,7 +149,7 @@
             </ul>
           </div>
           <p tal:condition="not:view/is_dev_mode"
-             class="site-setup-mode"
+             class="text-muted mb-0"
              i18n:domain="senaite.core"
              i18n:translate="">
             You are running in "production mode". Some configuration changes
@@ -157,7 +159,7 @@
           </p>
 
           <p tal:condition="view/is_dev_mode"
-             class="site-setup-mode"
+             class="text-muted mb-0"
              i18n:domain="senaite.core"
              i18n:translate="">
             You are running in "debug mode". This mode is intended for
