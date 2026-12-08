@@ -784,8 +784,21 @@ def calculate_formula(formula="", parameters=None, imports=None):
     :param imports: the imports of the calculation the formula may use
     :returns: the result, or the text of the error the formula failed with
     """
-    values = {key: to_test_value(value)
-              for key, value in (parameters or {}).items()}
+    if not formula or not formula.strip():
+        return ""
+
+    parameters = parameters or {}
+    keys = get_placeholders(formula)
+    keys.extend(key.strip() for key in NAMED_PLACEHOLDER.findall(formula))
+    for key in keys:
+        value = parameters.get(key)
+        if value is None or not api.safe_unicode(value).strip():
+            return ""
+
+    values = {
+        key: float(value) if api.is_floatable(value) else to_test_value(value)
+        for key, value in parameters.items()
+    }
     try:
         return evaluate_formula(formula, values, imports)
     except FORMULA_ERRORS as error:
