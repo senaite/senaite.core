@@ -24,6 +24,7 @@ import six
 from six.moves.urllib.parse import unquote_plus
 
 from bika.lims.api import APIError
+from bika.lims.api import get_portal
 from bika.lims.api import get_request
 from bika.lims.api import get_tool
 from bika.lims.api import safe_unicode
@@ -32,6 +33,7 @@ from Products.CMFPlone.UnicodeSplitter import Splitter
 from Products.ZCatalog.interfaces import IZCatalog
 from Products.ZCTextIndex.ZCTextIndex import PLexicon
 from senaite.core import logger
+from zExceptions import NotFound
 from ZODB._compat import cPickle
 from ZODB.POSException import POSKeyError
 from zope.annotation.interfaces import IAnnotations
@@ -352,26 +354,62 @@ def get_loaded_object(brain, unrestricted=False):
             obj = brain.getObject()
     except POSKeyError as error:
         # the container holds the object, but its record is missing
-        return skip_damaged(brain, error)
+        return skip_damaged(brain.getPath(), error)
     except (AttributeError, KeyError):
         return None
+    return load_state(obj, brain.getPath())
+
+
+def get_loaded_object_by_path(path, unrestricted=False):
+    """The object at a path of a catalog with its stored state loaded, or None
+
+    Same as `get_loaded_object`, for code that walks the paths of a catalog
+    rather than its entries. Walking the entries of a large catalog reads its
+    metadata records, which can take far longer than the work done with the
+    objects.
+
+    :param path: the physical path of the object, as the catalog keeps it
+    :param unrestricted: get the object without checking the permissions of
+        the current user, e.g. in an upgrade step anyone may run
+    :returns: the object, or None when it is gone or cannot be loaded
+    """
+    portal = get_portal()
+    try:
+        if unrestricted:
+            obj = portal.unrestrictedTraverse(path)
+        else:
+            obj = portal.restrictedTraverse(path)
+    except POSKeyError as error:
+        # the container holds the object, but its record is missing
+        return skip_damaged(path, error)
+    except (AttributeError, KeyError, NotFound):
+        return None
+    return load_state(obj, path)
+
+
+def load_state(obj, path):
+    """Load the stored state of the object, or skip it when it is damaged
+
+    :param obj: the object, possibly an unloaded ghost
+    :param path: the physical path of the object, for the log
+    :returns: the object, or None when its state cannot be loaded
+    """
     if obj is None or not getattr(obj, "_p_activate", None):
         return obj
     try:
         obj._p_activate()
     except LOAD_ERRORS as error:
-        return skip_damaged(brain, error)
+        return skip_damaged(path, error)
     return obj
 
 
-def skip_damaged(brain, error):
-    """Log and list the object of a catalog entry that cannot be loaded
+def skip_damaged(path, error):
+    """Log and list an object that cannot be loaded
 
-    :param brain: a catalog entry
+    :param path: the physical path of the object
     :param error: the error the object raised when it was loaded
     :returns: None, for the caller to skip the object
     """
-    path = brain.getPath()
     reason = "{}: {}".format(type(error).__name__, error)
     logger.error("Cannot load the object of {}: {}".format(path, reason))
     get_damaged_objects().append((path, reason))

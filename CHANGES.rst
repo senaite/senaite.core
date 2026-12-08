@@ -5,6 +5,19 @@ Changelog
 ------------------
 
 - #3025 Fix calculation test results and parameter updates
+- #3101 Fix the reindex of client-tree content rereading the catalog metadata
+- #3100 Fix moving the contents of objects migrated to Dexterity
+- #3099 Fix the label catalog keeps objects whose last label was removed
+- #3088 Fix linking a user overwrites the e-mail address of the contact
+- #3005 Remove unused getWorksheetTemplateUID/URL worksheet catalog columns
+- #3054 Fix Date Sampled requirement with sampling workflow
+- #2931 Fix address widget labels for countries with mixed subdivision types
+- #2789 Show number of samples in Batch listings
+- #3098 Fix the layout of the Sample Add form lost on upgrade
+- #3004 Speed up the creation of worksheets with a worksheet template
+- #3097 Fix duplicate categories in the analysis specification listing
+- #3096 Fix moved Dexterity objects are no longer found by UID
+- #3095 Fix the upgrade from 2.5 failing with an undefined add_permission property
 - #3032 Publish the samples when the results report is stored
 - #3093 Let the browser cache the site logo
 - #3094 Restrict the temporary context to the search of the reference widgets

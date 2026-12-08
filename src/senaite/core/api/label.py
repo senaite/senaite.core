@@ -193,9 +193,12 @@ def catalog_object(obj):
 
 def uncatalog_object(obj):
     """Uncatalog the object from the label catalog
+
+    The catalog keys its entries by the physical path, passing the object
+    itself would leave the entry in the catalog.
     """
     catalog = api.get_tool(LABEL_CATALOG)
-    catalog.uncatalog_object(obj)
+    catalog.uncatalog_object(api.get_path(obj))
 
 
 def get_obj_labels(obj):

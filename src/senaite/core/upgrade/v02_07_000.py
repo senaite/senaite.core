@@ -19,7 +19,9 @@
 # Some rights reserved, see README and LICENSE.
 
 
+import copy
 import json
+from collections import Counter
 from datetime import timedelta
 
 import six
@@ -27,6 +29,8 @@ import transaction
 from bika.lims import api
 from bika.lims.api import safe_unicode as u
 from bika.lims.api import snapshot as snap_api
+from bika.lims.browser.analysisrequest.add2 import \
+    AR_CONFIGURATION_STORAGE
 from bika.lims.browser.fields.uidreferencefield import get_backreferences
 from bika.lims.browser.fields.uidreferencefield import \
     get_storage as get_at_backref_storage
@@ -34,6 +38,7 @@ from bika.lims.interfaces import IAuditable
 from bika.lims.interfaces import IDetachedPartition
 from bika.lims.interfaces import IInvalidated
 from bika.lims.workflow.analysisrequest import do_action_to_analyses
+from BTrees.OOBTree import OOBTree
 from senaite.core.interfaces import IDispatched
 from bika.lims.utils import tmpID
 from persistent.list import PersistentList
@@ -52,6 +57,7 @@ from senaite.core.api.catalog import add_column
 from senaite.core.api.catalog import del_column
 from senaite.core.api.catalog import del_index
 from senaite.core.api.catalog import get_loaded_object
+from senaite.core.api.catalog import get_loaded_object_by_path
 from senaite.core.api.catalog import reindex_index
 from senaite.core.catalog import ANALYSIS_CATALOG
 from senaite.core.catalog import ATTACHMENTS_CATALOG
@@ -83,6 +89,7 @@ from senaite.core.upgrade.utils import UpgradeUtils
 from senaite.core.upgrade.utils import blob_to_named_file
 from senaite.core.upgrade.utils import copy_snapshots
 from senaite.core.upgrade.utils import delete_object
+from senaite.core.upgrade.utils import get_catalog_uids
 from senaite.core.upgrade.utils import import_typeinfo
 from senaite.core.upgrade.utils import is_stale_uid_catalog_path
 from senaite.core.upgrade.utils import iter_senaite_catalogs
@@ -90,6 +97,7 @@ from senaite.core.upgrade.utils import permanently_allow_type_for
 from senaite.core.upgrade.utils import rebuild_index
 from senaite.core.upgrade.utils import remove_at_portal_types
 from senaite.core.upgrade.utils import repair_uid_catalog_path
+from senaite.core.upgrade.utils import restore_uid_catalog_record
 from senaite.core.upgrade.utils import temporary_allow_type
 from senaite.core.upgrade.utils import temporary_type_info
 from senaite.core.upgrade.utils import uncatalog_object
@@ -373,6 +381,90 @@ def remove_stale_uid_catalog_records(tool):
         repair_uid_catalog_path(portal, catalog, path)
 
     logger.info("Removing stale uid_catalog records [DONE]")
+
+
+@upgradestep(product, version)
+def move_sample_add_form_layout(tool):
+    """Move the layout of the Sample Add form to the senaite setup
+
+    The order and the visibility of the fields of the Sample Add form are
+    stored in an annotation. The form reads it from the senaite setup since
+    the settings were moved there (#2821), but the annotation stayed in
+    `bika_setup`, so the form fell back to the default layout.
+
+    The layout is moved when the senaite setup has none, or an empty one,
+    as the form creates an empty layout when it reads none. A layout saved
+    in the senaite setup since is kept, as it is the one in use.
+    """
+    logger.info("Moving the layout of the Sample Add form ...")
+    old_annotations = IAnnotations(api.get_bika_setup())
+    new_annotations = IAnnotations(api.get_senaite_setup())
+
+    layout = old_annotations.get(AR_CONFIGURATION_STORAGE)
+    if not layout:
+        logger.info("No layout in bika_setup [SKIP]")
+    elif new_annotations.get(AR_CONFIGURATION_STORAGE):
+        logger.warn("Layout in the senaite setup already, the one of "
+                    "bika_setup is not used [SKIP]")
+    else:
+        items = copy.deepcopy(dict(layout))
+        new_annotations[AR_CONFIGURATION_STORAGE] = OOBTree(items)
+        del old_annotations[AR_CONFIGURATION_STORAGE]
+
+    logger.info("Moving the layout of the Sample Add form [DONE]")
+
+
+@upgradestep(product, version)
+def restore_missing_uid_catalog_records(tool):
+    """Catalog the objects that are missing in the uid_catalog
+
+    `api.move_object` removed the uid_catalog record of a moved Dexterity
+    object without adding a new one. Such an object is no longer found by
+    its UID, and every reference to it looks broken.
+
+    The UIDs of the other catalogs are compared with the ones of the
+    uid_catalog, so only the objects behind a missing UID are woken up.
+    Objects that do not belong into the uid_catalog and records of objects
+    that no longer exist are left alone.
+    """
+    logger.info("Restoring missing uid_catalog records ...")
+
+    portal = tool.aq_inner.aq_parent
+    uid_catalog = api.get_tool("uid_catalog", context=portal)
+    known = get_catalog_uids(uid_catalog)
+    catalogs = list(iter_senaite_catalogs())
+    catalogs.append(api.get_tool("portal_catalog", context=portal))
+    restored = Counter()
+
+    for catalog in catalogs:
+        missing = get_catalog_uids(catalog) - known
+        for uid in missing:
+            obj = restore_uid_catalog_record(portal, uid_catalog, catalog, uid)
+            if obj is not None:
+                restored[api.get_portal_type(obj)] += 1
+        known.update(missing)
+
+    logger.info("Restored %s uid_catalog records: %s" % (
+        sum(restored.values()), dict(restored)))
+    logger.info("Restoring missing uid_catalog records [DONE]")
+
+@upgradestep(product, version)
+def remove_worksheet_template_columns(tool):
+    """Drop the `getWorksheetTemplateUID` and `getWorksheetTemplateURL`
+    metadata columns from `senaite_catalog_worksheet`
+
+    None of them is used anymore: the worksheets listing displayed the title of
+    the template with a link to it, resolved from the URL column, but the title
+    is displayed as plain text now, same as the samples listing does with the
+    title of the sample template.
+    """
+    catalog = api.get_tool(WORKSHEET_CATALOG, default=None)
+    if catalog is None:
+        return
+    for column in ["getWorksheetTemplateUID", "getWorksheetTemplateURL"]:
+        if del_column(catalog, column):
+            logger.info("Dropped '%s' column from %s"
+                        % (column, WORKSHEET_CATALOG))
 
 
 @upgradestep(product, version)
@@ -1255,6 +1347,19 @@ def get_destination_folder(folder_id):
     return folder
 
 
+def move_children(src, target):
+    """Move the contents of the source object into the target object
+
+    Cut and paste checks the permission to delete objects in the source,
+    which the workflows of some containers grant to nobody (e.g. the client
+    contacts acquire it from the clients folder). A migration has to move
+    the contents whatever the permissions, as the worksheets and methods
+    migrations do.
+    """
+    for child in src.objectValues():
+        api.move_object(child, target, check_constraints=False)
+
+
 @upgradestep(product, version)
 def migrate_contacts_to_dx(tool):
     """Migrate Contact objects from Archetypes to Dexterity
@@ -1395,8 +1500,7 @@ def migrate_contact_to_dx(src, destination=None):
 
     # move eventual contents from source to target
     if api.is_folderish(src):
-        cp = src.manage_cutObjects(ids=src.objectIds())
-        target.manage_pasteObjects(cp)
+        move_children(src, target)
 
     # uncatalog the source object
     migrator.uncatalog_object(src)
@@ -1644,8 +1748,7 @@ def migrate_multifile_to_dx(src, destination=None):
 
     # move eventual contents from source to target
     if api.is_folderish(src):
-        cp = src.manage_cutObjects(ids=src.objectIds())
-        target.manage_pasteObjects(cp)
+        move_children(src, target)
 
     # uncatalog the source object
     migrator.uncatalog_object(src)
@@ -2388,9 +2491,7 @@ def migrate_arreport_to_dx(src, destination=None):
 
     # move eventual contents from source to target
     if api.is_folderish(src):
-        if src.objectIds():
-            cp = src.manage_cutObjects(ids=src.objectIds())
-            target.manage_pasteObjects(cp)
+        move_children(src, target)
 
     # uncatalog the source object
     migrator.uncatalog_object(src)
@@ -3140,13 +3241,18 @@ def reindex_client_tree_allowed_roles():
         catalog = api.get_tool(catalog_id, default=None)
         if catalog is None:
             continue
-        # An empty query returns no results at all, list every entry
-        brains = catalog.searchAll()
-        for brain in brains:
-            uid = getattr(brain, "UID", None)
-            if uid and uid in seen:
+        # Walk the paths of the catalog, never its entries: `searchAll`
+        # reads the metadata records by position, which walks the record
+        # buckets from the first one on every read the ZODB cache cannot
+        # serve. On a catalog with more buckets than the cache holds, as
+        # the analyses one in production, the walk repeats after every
+        # savepoint and the step takes weeks instead of hours
+        paths = list(catalog._catalog.uids.keys())
+        for path in paths:
+            if path in seen:
                 continue
-            obj = get_loaded_object(brain)
+            seen.add(path)
+            obj = get_loaded_object_by_path(path, unrestricted=True)
             if obj is None:
                 continue
             if not (IClient.providedBy(obj)
@@ -3166,8 +3272,6 @@ def reindex_client_tree_allowed_roles():
                 # troubleshooting but do not interrupt the upgrade.
                 logger.debug(
                     "_p_deactivate failed on %r: %s" % (obj, exc))
-            if uid:
-                seen.add(uid)
             total += 1
             if total % REINDEX_BATCH_SIZE == 0:
                 transaction.savepoint(optimistic=True)

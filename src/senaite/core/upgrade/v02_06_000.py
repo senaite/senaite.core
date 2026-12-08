@@ -52,6 +52,7 @@ from senaite.core.upgrade import upgradestep
 from senaite.core.upgrade.utils import copy_snapshots
 from senaite.core.upgrade.utils import del_metadata
 from senaite.core.upgrade.utils import delete_object
+from senaite.core.upgrade.utils import get_dx_types_of_profile
 from senaite.core.upgrade.utils import permanently_allow_type_for
 from senaite.core.upgrade.utils import uncatalog_brain
 from senaite.core.upgrade.utils import uncatalog_object
@@ -149,8 +150,14 @@ def remove_at_portal_types(tool):
     """Remove obsolete AT portal type information
     """
     logger.info("Remove AT types from portal_types tool ...")
+    # The typeinfo step imports the current profile, which also defines the
+    # types that later versions migrate to Dexterity. Applying such a DX FTI
+    # over an AT FTI fails with `ValueError: undefined property
+    # 'add_permission'`, e.g. when upgrading from 2.5 straight to 2.7
+    types_to_remove = REMOVE_AT_TYPES + get_dx_types_of_profile(
+        tool, profile)
     pt = api.get_tool("portal_types")
-    for type_name in REMOVE_AT_TYPES:
+    for type_name in types_to_remove:
         fti = pt.getTypeInfo(type_name)
         # keep DX FTIs
         if isinstance(fti, DexterityFTI):
@@ -165,7 +172,7 @@ def remove_at_portal_types(tool):
     # factory_tool to not shortcut `createObject?type_name=` on object creation
     ft = api.get_tool("portal_factory")
     at_types = ft.getFactoryTypes().keys()
-    at_types = filter(lambda name: name not in REMOVE_AT_TYPES, at_types)
+    at_types = filter(lambda name: name not in types_to_remove, at_types)
     ft.manage_setPortalFactoryTypes(listOfTypeIds=at_types)
 
     logger.info("Remove AT types from portal_types tool ... [DONE]")

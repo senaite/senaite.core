@@ -3,6 +3,37 @@
     xmlns:genericsetup="http://namespaces.zope.org/genericsetup">
 
   <genericsetup:upgradeStep
+      title="SENAITE.CORE 2.7.0: Remove unused worksheet template columns"
+      description="Drop the getWorksheetTemplateUID and getWorksheetTemplateURL
+                   metadata columns from the worksheet catalog, that are not
+                   used anymore"
+      source="2771"
+      destination="2772"
+      handler=".v02_07_000.remove_worksheet_template_columns"
+      profile="senaite.core:default"/>
+
+  <genericsetup:upgradeStep
+      title="SENAITE.CORE 2.7.0: Move the layout of the Sample Add form"
+      description="The Sample Add form reads the order and the visibility of
+                   its fields from the senaite setup, but they stayed in
+                   bika_setup. Move them, unless the senaite setup has a
+                   layout already."
+      source="2770"
+      destination="2771"
+      handler=".v02_07_000.move_sample_add_form_layout"
+      profile="senaite.core:default"/>
+
+  <genericsetup:upgradeStep
+      title="SENAITE.CORE 2.7.0: Restore the uid_catalog records of moved objects"
+      description="Moving a Dexterity object removed its record from the
+                   uid_catalog, so that it was no longer found by its UID.
+                   Catalog the objects whose UID is missing there."
+      source="2769"
+      destination="2770"
+      handler=".v02_07_000.restore_missing_uid_catalog_records"
+      profile="senaite.core:default"/>
+
+  <genericsetup:upgradeStep
       title="SENAITE.CORE 2.7.0: Migrate SupplierContact to Dexterity"
       description="Convert the Archetypes SupplierContact content type to
                    Dexterity. The contacts stay inside their Supplier, that is
