@@ -41,6 +41,7 @@ from senaite.core.catalog import CONTACT_CATALOG
 from senaite.core.content.person import IPersonSchema
 from senaite.core.content.person import Person
 from senaite.core.interfaces import IContact
+from senaite.core.interfaces import ISenaiteCatalogObject
 from senaite.core.schema import UIDReferenceField
 from senaite.core.z3cform.widgets.uidreference import UIDReferenceWidgetFactory
 from zope.interface import implementer
@@ -50,6 +51,49 @@ CLIENT_UID_KEY = "linked_client_uid"
 
 
 MUTABLE_PROPERTIES_PLUGIN_ID = "mutable_properties"
+
+
+def get_security_catalogs(portal):
+    """Return the SENAITE catalogs that index `allowedRolesAndUsers`
+    """
+    catalogs = filter(ISenaiteCatalogObject.providedBy, portal.objectValues())
+    return filter(lambda cat: "allowedRolesAndUsers" in cat.indexes(),
+                  catalogs)
+
+
+def get_viewable_client_objects(client, user_id):
+    """Return the objects of the client tree the user can view by a local role
+
+    The catalogs carry a `user:<id>` token in `allowedRolesAndUsers` for every
+    object the user can view through a local role, either set on the object
+    itself or acquired from a parent
+    """
+    query = {
+        "path": {"query": get_path(client)},
+        "allowedRolesAndUsers": "user:{}".format(user_id),
+    }
+    objects = {}
+    for catalog in get_security_catalogs(api.portal.get()):
+        for brain in catalog.unrestrictedSearchResults(query):
+            obj = brain._unrestrictedGetObject()
+            objects[get_path(obj)] = obj
+    return objects.values()
+
+
+def revoke_owner_on_client_tree(client, user_id):
+    """Revoke the Owner local role of the user on the client tree
+
+    Objects created by a client user carry a persistent Owner local role for
+    that user, besides the dynamic one granted while the user is linked to the
+    client. Unless revoked, the user keeps access to them once unlinked
+    """
+    objects = get_viewable_client_objects(client, user_id)
+    for obj in objects:
+        if "Owner" in obj.get_local_roles_for_userid(user_id):
+            sec_api.revoke_local_roles_for(obj, roles=["Owner"], user=user_id)
+    # reindex all of them, as some only acquire the role from a parent
+    for obj in objects:
+        obj.reindexObject(idxs=["allowedRolesAndUsers"])
 
 
 def _set_user_property(user, key, value):
@@ -382,6 +426,7 @@ class Contact(Person):
         # longer grants access on the client tree.
         if IClient.providedBy(self.aq_parent):
             _set_user_property(user, CLIENT_UID_KEY, "")
+            revoke_owner_on_client_tree(self.aq_parent, user.getId())
 
         return True
 
