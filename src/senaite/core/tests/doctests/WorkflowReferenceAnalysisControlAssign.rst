@@ -220,12 +220,16 @@ And the control itself no longer exists in the system:
     >>> api.get_object_by_uid(ref_uid, None) == None
     True
 
-And now, I cannot add controls anymore:
+Adding controls again reopens the worksheet, the same way adding a routine
+analysis does:
 
-    >>> worksheet.addReferenceAnalyses(ref_sample, [Cu, Fe, Au])
-    []
-    >>> len(worksheet.getReferenceAnalyses())
-    1
+    >>> added = worksheet.addReferenceAnalyses(ref_sample, [Cu, Fe, Au])
+    >>> len(added) > 0
+    True
+    >>> len(worksheet.getReferenceAnalyses()) > 1
+    True
+    >>> api.get_workflow_status_of(worksheet)
+    'open'
 
 
 Check permissions for Assign transition
