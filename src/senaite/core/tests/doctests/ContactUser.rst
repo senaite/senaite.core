@@ -415,3 +415,53 @@ The search should now omit this user from the search, so that it can not be link
     >>> linkable_user_ids = map(lambda x: x.get("id"), linkable_users)
     >>> user1.id in linkable_user_ids
     False
+
+
+Owner role on content created by the user
+.........................................
+
+Objects created by a client user carry a persistent `Owner` local role for
+that user, besides the dynamic one granted while the user is linked. We
+simulate this with a batch of the client:
+
+    >>> from bika.lims import api as senaite_api
+    >>> batch = create(client1, "Batch", title="Batch of user 1")
+    >>> batch.manage_setLocalRoles(user1.id, ["Owner"])
+    >>> batch.reindexObject(idxs=["allowedRolesAndUsers"])
+
+    >>> def user_can_find(obj, user_id):
+    ...     catalog = senaite_api.get_catalogs_for(obj)[0]
+    ...     query = {"UID": senaite_api.get_uid(obj),
+    ...              "allowedRolesAndUsers": "user:" + user_id}
+    ...     return len(catalog.unrestrictedSearchResults(query)) == 1
+
+    >>> user_can_find(batch, user1.id)
+    True
+
+Unlinking the user revokes that role as well, so the user can no longer find
+or open the batch:
+
+    >>> contact1.unlinkUser()
+    True
+
+    >>> batch.get_local_roles_for_userid(user1.id)
+    ()
+
+    >>> user_can_find(batch, user1.id)
+    False
+
+Local roles of other users on the batch are kept:
+
+    >>> user6 = ploneapi.user.create(email="contact-6@example.com", username="user-6", password=TEST_USER_PASSWORD)
+    >>> contact6 = create(client1, "Contact", "Contact-6")
+    >>> contact6.setUser(user6)
+    True
+    >>> batch.manage_setLocalRoles(user6.id, ["Owner"])
+    >>> batch.manage_setLocalRoles(user1.id, ["Owner"])
+    >>> batch.reindexObject(idxs=["allowedRolesAndUsers"])
+    >>> contact6.unlinkUser()
+    True
+    >>> batch.get_local_roles_for_userid(user6.id)
+    ()
+    >>> batch.get_local_roles_for_userid(user1.id)
+    ('Owner',)
