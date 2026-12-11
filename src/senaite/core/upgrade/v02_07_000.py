@@ -1027,6 +1027,7 @@ def migrate_calculations_to_dx(tool):
         logger.warn("Cannot remove {}. Is not empty".format(origin))
 
     remove_calculations_from_repositorytool()
+    link_calculation_backrefs()
     strip_calc_interims_from_services(tool)
     logger.info("Convert Calculations to Dexterity [DONE]")
 
@@ -1128,15 +1129,6 @@ def migrate_calculation_to_dx(src, destination=None):
 
     # copy the UID
     migrator.copy_uid(src, target)
-
-    # create backrefs storage for newly created calculation and
-    # move there uids of AnalisysServiced dependendent on this calc
-    key = "CalculationDependentServices"
-    src_backreferences = get_backreferences(src, relationship=key)
-    target_storage = get_backref_storage(target)
-    target_backrefs = target_storage[key] = PersistentList()
-    for ref in src_backreferences:
-        target_backrefs.append(api.get_uid(ref))
 
     # NOTE: We need to create the correct snapshot versions based on the stored
     # versions of the repository tool
@@ -3763,3 +3755,59 @@ def rename_attachments_catalog(tool):
     portal.manage_delObjects([old_catalog_id])
     logger.info("Moved %s objects to '%s' and removed '%s'"
                 % (total, ATTACHMENTS_CATALOG, old_catalog_id))
+
+
+@upgradestep(product, version)
+def rebuild_calculation_backrefs(tool):
+    """Rebuild the back references between services and calculations
+
+    The migration of the calculations to Dexterity did not keep them: neither
+    the ones of the calculation to the services it is assigned to, nor the
+    ones of the services to the calculations that use them in their formula.
+    Without them, the services that depend on a service are not found.
+    """
+    link_calculation_backrefs()
+
+
+def link_calculation_backrefs():
+    """Link the back references between all services and calculations
+
+    The existing ones are dropped first, so that back references to objects
+    that do not exist anymore are removed as well.
+    """
+    logger.info("Linking back references of calculations ...")
+    services = map(api.get_object, api.search(
+        {"portal_type": "AnalysisService"}, SETUP_CATALOG))
+    calculations = map(api.get_object, api.search(
+        {"portal_type": "Calculation"}, SETUP_CATALOG))
+    for service in services:
+        get_backref_storage(service).pop(
+            "CalculationDependentServices", None)
+    for calculation in calculations:
+        get_at_backref_storage(calculation).pop(
+            "AnalysisServiceCalculation", None)
+    for service in services:
+        link_service_calculation_backref(service)
+    for calculation in calculations:
+        link_dependent_services_backrefs(calculation)
+    logger.info("Linking back references of calculations [DONE]")
+
+
+def link_service_calculation_backref(service):
+    """Link the back reference of the calculation to the service it is
+    assigned to (relationship `AnalysisServiceCalculation`)
+    """
+    calculation = service.getCalculation()
+    if not calculation:
+        return
+    field = service.getField("Calculation")
+    field.link_reference(calculation, service)
+
+
+def link_dependent_services_backrefs(calculation):
+    """Link the back references of the services the formula of the calculation
+    uses to the calculation (relationship `CalculationDependentServices`)
+    """
+    field = api.get_fields(calculation).get("dependent_services")
+    for service in calculation.getDependentServices():
+        field.link_backref(service, calculation)

@@ -58,15 +58,20 @@ def get_calculation_dependants_for(service):
             service, relationship="CalculationDependentServices")
 
         for calc_uid in calc_uids:
-            # Get the calculation object
-            calc = api.get_object_by_uid(calc_uid)
+            # Get the calculation object, skip a stale back reference
+            calc = api.get_object_by_uid(calc_uid, default=None)
+            if calc is None:
+                continue
 
             # Get the Analysis Services which have this calculation assigned
             dep_service_uids = get_backreferences(
                 calc, relationship='AnalysisServiceCalculation')
 
             for dep_service_uid in dep_service_uids:
-                dep_service = api.get_object_by_uid(dep_service_uid)
+                dep_service = api.get_object_by_uid(
+                    dep_service_uid, default=None)
+                if dep_service is None:
+                    continue
 
                 # remember the dependent service
                 collector[dep_service_uid] = dep_service

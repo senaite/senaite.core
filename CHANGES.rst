@@ -4,6 +4,7 @@ Changelog
 2.7.0 (unreleased)
 ------------------
 
+- #3109 Fix the dependants of a service not found after the migration of the calculations
 - #3107 Fix ASTM results attributed to a retired instrument registration
 - #3101 Fix the reindex of client-tree content rereading the catalog metadata
 - #3100 Fix moving the contents of objects migrated to Dexterity

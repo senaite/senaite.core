@@ -156,3 +156,60 @@ Checking the dependants of `Test2` should not cause an infinite recursion:
     >>> deps = get_calculation_dependants_for(Test2)
     >>> sorted(map(lambda d: d.getKeyword(), deps.values()))
     []
+
+
+Back references of calculations
+...............................
+
+The dependants of a service are found through the back references between
+services and calculations. The migration of the calculations to Dexterity did
+not keep them, and an upgrade step links them again.
+
+    >>> from bika.lims.browser.fields.uidreferencefield import get_storage
+    >>> from senaite.core.schema.uidreferencefield import get_backref_storage
+    >>> from senaite.core.upgrade.v02_07_000 import link_calculation_backrefs
+
+    >>> Pb = api.create(analysisservices, "AnalysisService", title="Lead", Keyword="Pb")
+    >>> PbX2 = api.create(analysisservices, "AnalysisService", title="Lead doubled", Keyword="PbX2")
+    >>> calc_pb = api.create(calculations, "Calculation", title="Double Lead")
+    >>> calc_pb.setFormula("[Pb] * 2")
+    >>> PbX2.setCalculation(calc_pb)
+
+    >>> deps = get_calculation_dependants_for(Pb)
+    >>> sorted(map(lambda d: d.getKeyword(), deps.values()))
+    ['PbX2']
+
+Remove the back references, as the migration left them:
+
+    >>> get_storage(calc_pb).pop("AnalysisServiceCalculation")
+    [...]
+    >>> get_backref_storage(Pb).pop("CalculationDependentServices")
+    [...]
+
+    >>> get_calculation_dependants_for(Pb)
+    {}
+
+Link them again:
+
+    >>> link_calculation_backrefs()
+
+    >>> deps = get_calculation_dependants_for(Pb)
+    >>> sorted(map(lambda d: d.getKeyword(), deps.values()))
+    ['PbX2']
+
+A back reference to a calculation that does not exist anymore is skipped when
+the dependants are searched, and removed when the back references are linked
+again:
+
+    >>> get_backref_storage(Pb)["CalculationDependentServices"].append("0" * 32)
+    >>> deps = get_calculation_dependants_for(Pb)
+    >>> sorted(map(lambda d: d.getKeyword(), deps.values()))
+    ['PbX2']
+
+Linking them twice does not duplicate them:
+
+    >>> link_calculation_backrefs()
+    >>> list(get_storage(calc_pb)["AnalysisServiceCalculation"]) == [api.get_uid(PbX2)]
+    True
+    >>> list(get_backref_storage(Pb)["CalculationDependentServices"]) == [api.get_uid(calc_pb)]
+    True
