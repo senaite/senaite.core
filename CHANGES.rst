@@ -4,6 +4,7 @@ Changelog
 2.7.0 (unreleased)
 ------------------
 
+- #3112 Commit each upgrade step and stop at the first failing one
 - #3107 Fix ASTM results attributed to a retired instrument registration
 - #3101 Fix the reindex of client-tree content rereading the catalog metadata
 - #3100 Fix moving the contents of objects migrated to Dexterity
