@@ -120,11 +120,11 @@ def listing_searchable_text(instance):
     exclude = ["getObjPositionInParent", ]
 
     # Additional non-metadata fields to include in the index
-    include = ["getCalculation"
+    include = ["getCalculation",
                "getDepartment",
                "getInstrument",
                "getInstrumentType",
-               "getSamplePoint"
+               "getSamplePoint",
                "getSampleType",
                "getSupplier",
                "getManufacturer", ]

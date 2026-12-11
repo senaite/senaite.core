@@ -3763,3 +3763,16 @@ def rename_attachments_catalog(tool):
     portal.manage_delObjects([old_catalog_id])
     logger.info("Moved %s objects to '%s' and removed '%s'"
                 % (total, ATTACHMENTS_CATALOG, old_catalog_id))
+
+
+@upgradestep(product, version)
+def reindex_setup_searchable_text(tool):
+    """Reindex the searchable text of the setup items
+
+    The titles of the calculation, the department, the sample point and the
+    sample type an item references were not included, and the ones of
+    referenced Dexterity contents were indexed as their representation.
+    """
+    logger.info("Reindexing the searchable text of the setup items ...")
+    reindex_index(SETUP_CATALOG, "listing_searchable_text")
+    logger.info("Reindexing the searchable text of the setup items [DONE]")
