@@ -50,6 +50,10 @@ from senaite.core.permissions import TransitionSampleSample
 from senaite.core.permissions.worksheet import can_add_worksheet
 from zope.interface import implementer
 
+# States a partition is done with. A sample with partitions is listed as
+# published only when the sample and all its partitions are in one of them.
+FINISHED_STATES = ("published", "cancelled", "invalid", "rejected")
+
 # Catalog index / metadata column holding the analysis keywords of a sample
 ANALYSES_KEYWORDS_INDEX = "getAnalysesKeywords"
 
@@ -367,6 +371,9 @@ class SamplesView(ListingView):
             }, {
                 "id": "published",
                 "title": _("Published"),
+                # A sample is listed only when all its partitions are
+                # published as well, the others stay under "Active"
+                "finished_only": True,
                 "contentFilter": {
                     "review_state": ("published"),
                     "sort_on": "created",
@@ -554,9 +561,24 @@ class SamplesView(ListingView):
                 continue
             listed_uids.add(uid)
             roots.append(root)
+        if self.review_state.get("finished_only"):
+            roots = filter(self.is_finished, roots)
+            listed_uids = set(map(api.get_uid, roots))
         # folderitem nests a partition only under a listed root sample
         self._listed_uids = listed_uids
         return roots
+
+    def is_finished(self, brain):
+        """Checks if the sample and all its partitions are in a finished
+        state, see `FINISHED_STATES`
+        """
+        if brain.review_state not in FINISHED_STATES:
+            return False
+        uids = brain.getDescendantsUIDs or []
+        if not uids:
+            return True
+        partitions = api.search({"UID": uids}, SAMPLE_CATALOG)
+        return all(map(self.is_finished, partitions))
 
     def get_root_brain(self, brain):
         """Return the catalog brain of the root sample of the given sample,

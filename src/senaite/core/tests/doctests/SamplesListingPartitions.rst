@@ -174,3 +174,46 @@ A regular review state nests the partitions:
     False
     >>> view.show_partitions
     True
+
+
+Published samples with partitions in progress
+.............................................
+
+A sample is listed as published only when all its partitions are finished
+as well. Otherwise it stays under "Active" with its partitions, so that
+open work does not disappear among the published samples.
+
+    >>> from senaite.core.workflow import SAMPLE_WORKFLOW
+    >>> wf_tool = api.get_tool("portal_workflow")
+    >>> def set_state(sample, state):
+    ...     status = wf_tool.getStatusOf(SAMPLE_WORKFLOW, sample)
+    ...     status["review_state"] = state
+    ...     wf_tool.setStatusOf(SAMPLE_WORKFLOW, sample, status)
+    ...     sample.reindexObject()
+
+The primary and one partition are published, the other partition and the
+partition of the first partition are still received:
+
+    >>> set_state(primary, "published")
+    >>> set_state(part1, "published")
+    >>> request.form[state_key] = "published"
+    >>> view = SamplesView(portal, request)
+
+    >>> visible_ids([primary, part1])
+    []
+
+Once all partitions are published, cancelled or invalid, the sample is
+listed:
+
+    >>> set_state(part2, "published")
+    >>> set_state(part11, "cancelled")
+    >>> visible_ids([primary, part1, part2])
+    ['water-0001']
+
+The other filters are not affected:
+
+    >>> set_state(part2, "sample_received")
+    >>> request.form[state_key] = "default"
+    >>> view = SamplesView(portal, request)
+    >>> visible_ids([part2])
+    ['water-0001']
