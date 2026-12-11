@@ -2238,7 +2238,7 @@ def to_searchable_text_metadata(value):
     if is_date(value):
         from senaite.core.api.dtime import date_to_string
         return date_to_string(value, "%Y-%m-%d")
-    if is_at_content(value):
+    if is_at_content(value) or is_dexterity_content(value):
         return to_searchable_text_metadata(get_title(value))
     if not isinstance(value, six.string_types):
         value = str(value)
