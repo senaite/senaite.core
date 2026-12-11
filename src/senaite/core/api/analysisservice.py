@@ -188,6 +188,19 @@ def check_keyword(keyword, instance=None):
                      "calculation '{}'").format(api.get_title(calculation))
 
 
+def get_services_for_calculation(calculation):
+    """Returns the services the calculation is assigned to, sorted by title
+
+    :param calculation: Calculation object, brain or UID
+    :returns: list of service objects
+    """
+    calculation = api.get_object(calculation)
+    uids = get_backreferences(
+        calculation, relationship="AnalysisServiceCalculation")
+    services = [api.get_object_by_uid(uid, default=None) for uid in uids]
+    return sorted(filter(None, services), key=api.get_title)
+
+
 def get_by_keyword(keyword, full_objects=False):
     """Returns an Analysis Service object for the given keyword, if any
     """

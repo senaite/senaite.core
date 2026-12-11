@@ -24,6 +24,7 @@ from bika.lims import api
 from bika.lims import bikaMessageFactory as _
 from bika.lims.utils import get_link_for
 from senaite.app.listing.view import ListingView
+from senaite.core.api.analysisservice import get_services_for_calculation
 from senaite.core.catalog import SETUP_CATALOG
 from senaite.core.i18n import translate
 from senaite.core.permissions import AddCalculation
@@ -85,6 +86,14 @@ class CalculationsView(ListingView):
                 ),
                 "toggle": True,
             }),
+            ("Services", {
+                "title": _(
+                    u"listing_calculation_services",
+                    default=u"Services",
+                ),
+                "toggle": True,
+                "sortable": False,
+            }),
         ))
 
         self.review_states = [
@@ -124,4 +133,9 @@ class CalculationsView(ListingView):
             "Formula": obj.getFormula(),
         })
         item["replace"]["Title"] = get_link_for(obj)
+
+        # active services the calculation is assigned to
+        services = filter(api.is_active, get_services_for_calculation(obj))
+        item["Services"] = ", ".join(map(api.get_title, services))
+        item["replace"]["Services"] = ", ".join(map(get_link_for, services))
         return item

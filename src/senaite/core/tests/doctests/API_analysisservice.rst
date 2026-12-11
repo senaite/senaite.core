@@ -156,3 +156,44 @@ Checking the dependants of `Test2` should not cause an infinite recursion:
     >>> deps = get_calculation_dependants_for(Test2)
     >>> sorted(map(lambda d: d.getKeyword(), deps.values()))
     []
+
+
+Services of a calculation
+.........................
+
+The services a calculation is assigned to are returned by
+`get_services_for_calculation`, sorted by their title:
+
+    >>> from senaite.core.api.analysisservice import get_services_for_calculation
+
+    >>> calc3 = api.create(calculations, "Calculation", title="Calculation 3")
+    >>> get_services_for_calculation(calc3)
+    []
+
+    >>> Zn = api.create(analysisservices, "AnalysisService", title="Zinc", Keyword="Zn")
+    >>> Ag = api.create(analysisservices, "AnalysisService", title="Argentum", Keyword="Ag")
+    >>> Zn.setCalculation(calc3)
+    >>> Ag.setCalculation(calc3)
+
+    >>> map(api.get_title, get_services_for_calculation(calc3))
+    ['Argentum', 'Zinc']
+
+The calculation can be passed by its UID as well:
+
+    >>> map(api.get_title, get_services_for_calculation(api.get_uid(calc3)))
+    ['Argentum', 'Zinc']
+
+A service that gets another calculation is not returned anymore:
+
+    >>> Zn.setCalculation(calc1)
+    >>> map(api.get_title, get_services_for_calculation(calc3))
+    ['Argentum']
+
+Inactive services are returned as well:
+
+    >>> from bika.lims.workflow import doActionFor
+    >>> success = doActionFor(Ag, "deactivate")
+    >>> api.is_active(Ag)
+    False
+    >>> map(api.get_title, get_services_for_calculation(calc3))
+    ['Argentum']
