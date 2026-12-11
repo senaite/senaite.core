@@ -156,3 +156,89 @@ Checking the dependants of `Test2` should not cause an infinite recursion:
     >>> deps = get_calculation_dependants_for(Test2)
     >>> sorted(map(lambda d: d.getKeyword(), deps.values()))
     []
+
+
+Calculation variables
+.....................
+
+The analysis takes the variables (interim fields) of its calculation from the
+calculation itself. A result variable of the service with the keyword of a
+calculation variable would be ignored, so the service must not define it.
+
+    >>> from senaite.core.api.analysisservice import check_interim
+    >>> from senaite.core.api.analysisservice import get_calculation_interim_keywords
+
+Create a calculation with two variables:
+
+    >>> calc2 = api.create(calculations, "Calculation", title="Calculation 2")
+    >>> calc2.setInterimFields([
+    ...     {"keyword": "x_A", "title": "Variable A", "value": "1"},
+    ...     {"keyword": "x_B", "title": "Variable B", "value": "2"},
+    ... ])
+    >>> calc2.setFormula("[x_A] + [x_B]")
+
+    >>> get_calculation_interim_keywords(calc2)
+    ['x_A', 'x_B']
+
+    >>> get_calculation_interim_keywords(api.get_uid(calc2))
+    ['x_A', 'x_B']
+
+    >>> get_calculation_interim_keywords(None)
+    []
+
+A result variable with another keyword is fine:
+
+    >>> check_interim({"keyword": "x_C", "title": "Variable C"}, calc2) is None
+    True
+
+But not one with the keyword of a calculation variable:
+
+    >>> message = check_interim({"keyword": "x_A", "title": "Other"}, calc2)
+    >>> api.to_utf8(api.safe_unicode(message))
+    "Validation failed: '${keyword}' is already a variable of the calculation '${calculation}'"
+    >>> message.mapping["keyword"], message.mapping["calculation"]
+    (u'x_A', u'Calculation 2')
+
+Without calculation, every result variable is fine:
+
+    >>> check_interim({"keyword": "x_A", "title": "Other"}, None) is None
+    True
+
+The validator of the result variables of a service applies this check with the
+calculation submitted in the same form:
+
+    >>> from bika.lims.validators import InterimFieldsValidator
+    >>> service = api.create(analysisservices, "AnalysisService", title="Sum", Keyword="Sum")
+    >>> field = service.getField("InterimFields")
+
+    >>> def validate(interims, calculation):
+    ...     request.form["InterimFields"] = interims
+    ...     request.form["Calculation"] = calculation
+    ...     request[service.getId() + "InterimFields"] = False
+    ...     validator = InterimFieldsValidator()
+    ...     return validator(interims[0]["keyword"], instance=service, field=field)
+
+    >>> validate([{"keyword": "x_C", "title": "Variable C"}], api.get_uid(calc2))
+    True
+
+    >>> validate([{"keyword": "x_A", "title": "Other"}], api.get_uid(calc2))
+    "Validation failed: 'x_A' is already a variable of the calculation 'Calculation 2'"
+
+Without a calculation in the form, the service may use the keyword, with the
+title the other calculations use for it:
+
+    >>> validate([{"keyword": "x_A", "title": "Variable A"}], "")
+    True
+
+The upgrade step removes the result variables that are calculation variables
+from the services:
+
+    >>> from senaite.core.upgrade.v02_07_000 import remove_calculation_interims
+    >>> service.setCalculation(calc2)
+    >>> service.setInterimFields([
+    ...     {"keyword": "x_A", "title": "Other", "value": "5"},
+    ...     {"keyword": "x_C", "title": "Variable C", "value": "3"},
+    ... ])
+    >>> remove_calculation_interims(service)
+    >>> [interim.get("keyword") for interim in service.getInterimFields()]
+    ['x_C']

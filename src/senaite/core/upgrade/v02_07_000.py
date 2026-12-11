@@ -3763,3 +3763,66 @@ def rename_attachments_catalog(tool):
     portal.manage_delObjects([old_catalog_id])
     logger.info("Moved %s objects to '%s' and removed '%s'"
                 % (total, ATTACHMENTS_CATALOG, old_catalog_id))
+
+
+@upgradestep(product, version)
+def remove_calculation_interims_from_services(tool):
+    """Remove the result variables of the services that are variables of the
+    calculation of the service as well
+
+    The analysis takes the variables of the calculation from the calculation
+    itself, so these copies were ignored. Copies that differ from the
+    variable of the calculation are logged, as their differences were lost
+    already.
+    """
+    logger.info("Removing calculation variables from services ...")
+    query = {"portal_type": "AnalysisService"}
+    for brain in api.search(query, SETUP_CATALOG):
+        service = api.get_object(brain)
+        remove_calculation_interims(service)
+    logger.info("Removing calculation variables from services [DONE]")
+
+
+def remove_calculation_interims(service):
+    """Remove the result variables of the service that are variables of its
+    calculation as well
+    """
+    calculation = service.getCalculation()
+    if not calculation:
+        return
+    calc_interims = dict(
+        (interim.get("keyword"), interim)
+        for interim in calculation.getInterimFields())
+    interims = service.getInterimFields()
+    kept = []
+    for interim in interims:
+        calc_interim = calc_interims.get(interim.get("keyword"))
+        if calc_interim is None:
+            kept.append(interim)
+            continue
+        log_interim_differences(service, interim, calc_interim)
+    if len(kept) == len(interims):
+        return
+    service.setInterimFields(kept)
+    service.reindexObject()
+
+
+def log_interim_differences(service, interim, calc_interim):
+    """Log the keys in which the result variable of the service differs from
+    the variable of the calculation
+    """
+    keys = get_interim_differences(interim, calc_interim)
+    if not keys:
+        return
+    logger.warning(
+        "Removed result variable '%s' of service '%s' that differs from the "
+        "variable of its calculation in: %s"
+        % (interim.get("keyword"), api.get_path(service), ", ".join(keys)))
+
+
+def get_interim_differences(interim, other):
+    """Returns the sorted keys whose values differ between both interims
+    """
+    keys = set(interim.keys()) | set(other.keys())
+    return sorted(key for key in keys
+                  if (interim.get(key) or "") != (other.get(key) or ""))
