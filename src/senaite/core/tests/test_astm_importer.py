@@ -25,6 +25,7 @@ importer reads out of the envelope, without a Plone test layer.
 
 import unittest
 
+from bika.lims import api
 from senaite.core.astm.importer import ASTMImporter
 
 
@@ -113,8 +114,36 @@ class GetInterfaceTest(unittest.TestCase):
         self.assertEqual(importer().get_interface(), "")
 
 
+class InstrumentQueryTest(unittest.TestCase):
+    """The instrument is looked up among the active registrations only
+
+    An analyzer that sends no serial matches every registration of its
+    model equally, so a retired one left in the running ties with the
+    live one and the import is attributed to whichever comes first
+    """
+
+    def test_query_is_limited_to_active_instruments(self):
+        queries = []
+
+        def search(query, catalog=None):
+            queries.append(query)
+            return []
+
+        original = api.search
+        api.search = search
+        try:
+            importer({"sender": {"name": "H7600", "version": "1"}}).instrument
+        finally:
+            api.search = original
+
+        self.assertEqual(len(queries), 1)
+        self.assertEqual(queries[0].get("portal_type"), "Instrument")
+        self.assertTrue(queries[0].get("is_active"))
+
+
 def test_suite():
     suite = unittest.TestSuite()
     suite.addTest(unittest.makeSuite(GetSenderTest))
     suite.addTest(unittest.makeSuite(GetInterfaceTest))
+    suite.addTest(unittest.makeSuite(InstrumentQueryTest))
     return suite

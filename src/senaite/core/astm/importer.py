@@ -68,13 +68,19 @@ class ASTMImporter(object):
 
         Ties on the top score are logged so the operator can
         disambiguate; the first such candidate is returned.
+
+        Only active instruments are considered. A retired analyzer keeps
+        its registration for the history it carries, and an analyzer that
+        sends no serial matches every registration of its model equally,
+        so leaving the retired ones in the running makes the live one tie
+        with instruments the laboratory has already taken out of service.
         """
         if self._instrument:
             return self._instrument
 
         name = self.get_instrument_name()
         serial = self.get_instrument_serial()
-        query = {"portal_type": "Instrument"}
+        query = {"portal_type": "Instrument", "is_active": True}
 
         best_score = 0
         best_match = None
