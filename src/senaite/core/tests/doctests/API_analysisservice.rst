@@ -233,12 +233,12 @@ title the other calculations use for it:
 The upgrade step removes the result variables that are calculation variables
 from the services:
 
-    >>> from senaite.core.upgrade.v02_07_000 import remove_calculation_interims
+    >>> from senaite.core.upgrade.v02_07_000 import _strip_calc_interims
     >>> service.setCalculation(calc2)
     >>> service.setInterimFields([
     ...     {"keyword": "x_A", "title": "Other", "value": "5"},
     ...     {"keyword": "x_C", "title": "Variable C", "value": "3"},
     ... ])
-    >>> remove_calculation_interims(service)
+    >>> _strip_calc_interims(service)
     >>> [interim.get("keyword") for interim in service.getInterimFields()]
     ['x_C']
