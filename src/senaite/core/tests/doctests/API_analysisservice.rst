@@ -197,6 +197,15 @@ Link them again:
     >>> sorted(map(lambda d: d.getKeyword(), deps.values()))
     ['PbX2']
 
+A back reference to a calculation that does not exist anymore is skipped when
+the dependants are searched, and removed when the back references are linked
+again:
+
+    >>> get_backref_storage(Pb)["CalculationDependentServices"].append("0" * 32)
+    >>> deps = get_calculation_dependants_for(Pb)
+    >>> sorted(map(lambda d: d.getKeyword(), deps.values()))
+    ['PbX2']
+
 Linking them twice does not duplicate them:
 
     >>> link_calculation_backrefs()

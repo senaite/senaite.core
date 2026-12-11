@@ -3771,13 +3771,24 @@ def rebuild_calculation_backrefs(tool):
 
 def link_calculation_backrefs():
     """Link the back references between all services and calculations
+
+    The existing ones are dropped first, so that back references to objects
+    that do not exist anymore are removed as well.
     """
     logger.info("Linking back references of calculations ...")
-    for brain in api.search({"portal_type": "AnalysisService"}, SETUP_CATALOG):
-        service = api.get_object(brain)
+    services = map(api.get_object, api.search(
+        {"portal_type": "AnalysisService"}, SETUP_CATALOG))
+    calculations = map(api.get_object, api.search(
+        {"portal_type": "Calculation"}, SETUP_CATALOG))
+    for service in services:
+        get_backref_storage(service).pop(
+            "CalculationDependentServices", None)
+    for calculation in calculations:
+        get_at_backref_storage(calculation).pop(
+            "AnalysisServiceCalculation", None)
+    for service in services:
         link_service_calculation_backref(service)
-    for brain in api.search({"portal_type": "Calculation"}, SETUP_CATALOG):
-        calculation = api.get_object(brain)
+    for calculation in calculations:
         link_dependent_services_backrefs(calculation)
     logger.info("Linking back references of calculations [DONE]")
 
