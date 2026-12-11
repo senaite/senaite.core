@@ -2,10 +2,10 @@ Samples listing partition visibility
 ------------------------------------
 
 The samples listing shows sample partitions nested under their primary
-sample. A partition is only listed as a top-level row when its primary
-is not part of the same result set, e.g. when a single partition is
-dispatched while its primary sample stays active. This keeps the
-pagination counts correct because the filtering happens at search time,
+sample, also when only the partition matches the current filter, e.g. a
+partition still in progress while its primary sample is published. The
+primary is then listed in place of the partition. This keeps the
+pagination counts correct because the replacement happens at search time,
 before the result is counted and sliced.
 
 Running this test from the buildout directory:
@@ -79,8 +79,8 @@ Create a primary sample with two partitions
     >>> part2 = create_partition(primary, request, primary.getAnalyses())
 
 
-`hide_nested_partitions` keeps only samples listed on their own
-...............................................................
+`hide_nested_partitions` lists the root samples
+...............................................
 
     >>> view = SamplesView(portal, request)
 
@@ -99,16 +99,36 @@ primary is listed; the partitions nest under it:
     >>> visible_ids([primary, part1, part2])
     ['water-0001']
 
-When the primary is not part of the result, the partitions are orphaned
-and therefore listed on their own:
+When the primary is not part of the result, it is listed in place of its
+partitions, once:
 
     >>> visible_ids([part1, part2])
-    ['water-0001-P01', 'water-0001-P02']
-
-A single orphaned partition shows up as well:
+    ['water-0001']
 
     >>> visible_ids([part1])
+    ['water-0001']
+
+The partitions then nest under the primary, because the primary counts as
+a listed row:
+
+    >>> brains = catalog(UID=[api.get_uid(part1)])
+    >>> _ = view.hide_nested_partitions(brains)
+    >>> view._listed_uids == set([api.get_uid(primary)])
+    True
+
+The primary of a partition of a partition is its root sample:
+
+    >>> part11 = create_partition(part1, request, part1.getAnalyses())
+    >>> visible_ids([part11])
+    ['water-0001']
+
+A partition whose primary the current user cannot see is listed on its
+own:
+
+    >>> view.get_sample_brain = lambda uid: None
+    >>> visible_ids([part1])
     ['water-0001-P01']
+    >>> del view.get_sample_brain
 
 
 The filter drives the listed-UIDs cache for folderitem
@@ -147,10 +167,53 @@ parent/children references:
     >>> view.show_partitions
     False
 
-A regular review state keeps the orphan-nesting behavior:
+A regular review state nests the partitions:
 
     >>> request.form[state_key] = "default"
     >>> view.flat_listing
     False
     >>> view.show_partitions
     True
+
+
+Published samples with partitions in progress
+.............................................
+
+A sample is listed as published only when all its partitions are finished
+as well. Otherwise it stays under "Active" with its partitions, so that
+open work does not disappear among the published samples.
+
+    >>> from senaite.core.workflow import SAMPLE_WORKFLOW
+    >>> wf_tool = api.get_tool("portal_workflow")
+    >>> def set_state(sample, state):
+    ...     status = wf_tool.getStatusOf(SAMPLE_WORKFLOW, sample)
+    ...     status["review_state"] = state
+    ...     wf_tool.setStatusOf(SAMPLE_WORKFLOW, sample, status)
+    ...     sample.reindexObject()
+
+The primary and one partition are published, the other partition and the
+partition of the first partition are still received:
+
+    >>> set_state(primary, "published")
+    >>> set_state(part1, "published")
+    >>> request.form[state_key] = "published"
+    >>> view = SamplesView(portal, request)
+
+    >>> visible_ids([primary, part1])
+    []
+
+Once all partitions are published, cancelled or invalid, the sample is
+listed:
+
+    >>> set_state(part2, "published")
+    >>> set_state(part11, "cancelled")
+    >>> visible_ids([primary, part1, part2])
+    ['water-0001']
+
+The other filters are not affected:
+
+    >>> set_state(part2, "sample_received")
+    >>> request.form[state_key] = "default"
+    >>> view = SamplesView(portal, request)
+    >>> visible_ids([part2])
+    ['water-0001']

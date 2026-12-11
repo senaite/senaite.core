@@ -50,6 +50,10 @@ from senaite.core.permissions import TransitionSampleSample
 from senaite.core.permissions.worksheet import can_add_worksheet
 from zope.interface import implementer
 
+# States a partition is done with. A sample with partitions is listed as
+# published only when the sample and all its partitions are in one of them.
+FINISHED_STATES = ("published", "cancelled", "invalid", "rejected")
+
 # Catalog index / metadata column holding the analysis keywords of a sample
 ANALYSES_KEYWORDS_INDEX = "getAnalysesKeywords"
 
@@ -367,6 +371,9 @@ class SamplesView(ListingView):
             }, {
                 "id": "published",
                 "title": _("Published"),
+                # A sample is listed only when all its partitions are
+                # published as well, the others stay under "Active"
+                "finished_only": True,
                 "contentFilter": {
                     "review_state": ("published"),
                     "sort_on": "created",
@@ -517,22 +524,22 @@ class SamplesView(ListingView):
             self.contentFilter.pop("isRootAncestor", None)
         # When partitions must not be shown at all (e.g. a client contact
         # with the "Show Partitions" setting disabled), restrict the query to
-        # root samples. Otherwise include partitions in the query: nested ones
-        # are filtered out in `search`, leaving root samples and orphaned
-        # partitions (those whose primary is not part of the result).
+        # root samples. Otherwise include partitions in the query: `search`
+        # lists every matching partition under its primary sample.
         elif not self.show_partitions:
             self.contentFilter["isRootAncestor"] = True
         else:
             self.contentFilter.pop("isRootAncestor", None)
 
     def search(self, searchterm="", ignorecase=True):
-        """Search the catalog and hide partitions that nest under a primary
-        sample present in the same result set.
+        """Search the catalog and list the matching partitions under their
+        primary sample.
 
-        A partition is only listed as a top-level row when its primary is not
-        part of the result (e.g. a single disposed partition of an otherwise
-        active sample). This keeps pagination correct because the filtering
-        happens here, before the total is counted and the page is sliced.
+        A partition always nests under its primary. When the primary is not
+        part of the result (e.g. a published primary with a partition still
+        in progress), the primary is listed in place of the partition. This
+        keeps pagination correct because the replacement happens here, before
+        the total is counted and the page is sliced.
         """
         brains = super(SamplesView, self).search(
             searchterm=searchterm, ignorecase=ignorecase)
@@ -542,21 +549,57 @@ class SamplesView(ListingView):
         return self.hide_nested_partitions(brains)
 
     def hide_nested_partitions(self, brains):
-        """Drop partitions whose primary sample is present in the result set
+        """Replace every partition by its root sample, keeping the order of
+        the result and listing each root sample once
         """
-        # Record the UIDs of all matching samples so folderitem can tell
-        # whether a partition nests under a listed primary
-        listed_uids = set(map(api.get_uid, brains))
+        roots = []
+        listed_uids = set()
+        for brain in brains:
+            root = self.get_root_brain(brain)
+            uid = api.get_uid(root)
+            if uid in listed_uids:
+                continue
+            listed_uids.add(uid)
+            roots.append(root)
+        if self.review_state.get("finished_only"):
+            roots = filter(self.is_finished, roots)
+            listed_uids = set(map(api.get_uid, roots))
+        # folderitem nests a partition only under a listed root sample
+        self._listed_uids = listed_uids
+        return roots
 
-        def is_listed(brain):
-            # A sample is listed on its own when it is a root sample or when
-            # its primary is not part of the current result set
-            parent_uid = brain.getRawParentAnalysisRequest
-            return not parent_uid or parent_uid not in listed_uids
+    def is_finished(self, brain):
+        """Checks if the sample and all its partitions are in a finished
+        state, see `FINISHED_STATES`
+        """
+        if brain.review_state not in FINISHED_STATES:
+            return False
+        uids = brain.getDescendantsUIDs or []
+        if not uids:
+            return True
+        partitions = api.search({"UID": uids}, SAMPLE_CATALOG)
+        return all(map(self.is_finished, partitions))
 
-        brains = filter(is_listed, brains)
-        self._listed_uids = set(map(api.get_uid, brains))
-        return brains
+    def get_root_brain(self, brain):
+        """Return the catalog brain of the root sample of the given sample,
+        or the brain itself for a root sample or a primary out of reach
+        """
+        parent_uid = brain.getRawParentAnalysisRequest
+        if not parent_uid:
+            return brain
+        parent = self.get_sample_brain(parent_uid)
+        if parent is None:
+            return brain
+        return self.get_root_brain(parent)
+
+    @view.memoize
+    def get_sample_brain(self, uid):
+        """Return the catalog brain of the sample with the given UID, or None
+        when the current user cannot see it
+        """
+        brains = api.search({"UID": uid}, SAMPLE_CATALOG)
+        return brains[0] if brains else None
+
     @view.memoize
     def get_current_column_filters(self):
         """Return the active column filters for this listing render
@@ -792,9 +835,10 @@ class SamplesView(ListingView):
 
         # Parent and children partitions
         if self.show_partitions:
-            # Only nest under the primary when it is listed as well. An
-            # orphaned partition surfaced as a top-level row must not carry a
-            # parent, otherwise it would be rendered (and hidden) as a child.
+            # Only nest under the primary when it is listed as well. A
+            # partition whose primary is out of reach is listed as a top-level
+            # row and must not carry a parent, otherwise it would be rendered
+            # (and hidden) as a child.
             parent_uid = obj.getRawParentAnalysisRequest
             if parent_uid not in self._listed_uids:
                 parent_uid = ""
