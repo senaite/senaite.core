@@ -4,6 +4,7 @@ Changelog
 2.7.0 (unreleased)
 ------------------
 
+- #3105 Revoke the Owner role on the client content when a contact is unlinked from its user
 - #3103 Index analyses by fields of their sample and of their result
 - #3110 Show the services of a calculation in the calculations listing
 - #3109 Fix the dependants of a service not found after the migration of the calculations
