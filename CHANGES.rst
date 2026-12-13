@@ -5,6 +5,8 @@ Changelog
 ------------------
 
 - #3105 Revoke the Owner role on the client content when a contact is unlinked from its user
+- #3109 Fix the dependants of a service not found after the migration of the calculations
+- #3108 Reject result variables of a service that are variables of its calculation
 - #3106 Fix the ajax form stopping at its status messages since the Babel 8 build
 - #3104 Reopen a submitted worksheet when a blank, control or duplicate is added
 - #3102 Clean up the site setup
