@@ -20,6 +20,7 @@
 
 import types
 
+import transaction
 from AccessControl import ClassSecurityInfo
 from Acquisition import aq_inner
 from Acquisition import aq_parent
@@ -37,10 +38,12 @@ from plone.supermodel import model
 from Products.CMFCore import permissions
 from Products.PluggableAuthService.interfaces.plugins import \
     IPropertiesPlugin
+from senaite.core.api.catalog import get_loaded_object
 from senaite.core.catalog import CONTACT_CATALOG
 from senaite.core.content.person import IPersonSchema
 from senaite.core.content.person import Person
 from senaite.core.interfaces import IContact
+from senaite.core.interfaces import ISenaiteCatalogObject
 from senaite.core.schema import UIDReferenceField
 from senaite.core.z3cform.widgets.uidreference import UIDReferenceWidgetFactory
 from zope.interface import implementer
@@ -48,8 +51,71 @@ from zope.interface import implementer
 CONTACT_UID_KEY = "linked_contact_uid"
 CLIENT_UID_KEY = "linked_client_uid"
 
+# Objects to process before a savepoint, when unlinking a contact
+FLUSH_EVERY = 500
+
 
 MUTABLE_PROPERTIES_PLUGIN_ID = "mutable_properties"
+
+
+def get_security_catalogs(portal):
+    """Return the SENAITE catalogs that index `allowedRolesAndUsers`
+    """
+    catalogs = filter(ISenaiteCatalogObject.providedBy, portal.objectValues())
+    return filter(lambda cat: "allowedRolesAndUsers" in cat.indexes(),
+                  catalogs)
+
+
+def get_viewable_client_brains(client, user_id):
+    """Return the catalog entries of the client tree the user can view by a
+    local role, as tuples of catalog and brain
+
+    The catalogs carry a `user:<id>` token in `allowedRolesAndUsers` for every
+    object the user can view through a local role, either set on the object
+    itself or acquired from a parent. An object indexed in more than one
+    catalog is returned once for each of them.
+    """
+    query = {
+        "path": {"query": get_path(client)},
+        "allowedRolesAndUsers": "user:{}".format(user_id),
+    }
+    for catalog in get_security_catalogs(api.portal.get()):
+        for brain in catalog.unrestrictedSearchResults(query):
+            yield catalog, brain
+
+
+def revoke_owner_on_client_tree(client, user_id):
+    """Revoke the Owner local role of the user on the client tree
+
+    Objects created by a client user carry a persistent Owner local role for
+    that user, besides the dynamic one granted while the user is linked to the
+    client. Unless revoked, the user keeps access to them once unlinked.
+
+    Every entry is reindexed, as some objects only acquire the role from a
+    parent, e.g. the analyses of a sample the user created. The entries are
+    processed in path order, so that the role is revoked on a parent before
+    its children are reindexed, whatever catalog they are in. Only
+    `allowedRolesAndUsers` changes, in the index and in the metadata.
+    """
+    entries = sorted(get_viewable_client_brains(client, user_id),
+                     key=lambda entry: entry[1].getPath())
+    count = 0
+    for catalog, brain in entries:
+        obj = get_loaded_object(brain, unrestricted=True)
+        if obj is None:
+            # a stale entry, or an object that cannot be loaded
+            continue
+        if "Owner" in obj.get_local_roles_for_userid(user_id):
+            sec_api.revoke_local_roles_for(obj, roles=["Owner"], user=user_id)
+        catalog.catalog_object(obj, brain.getPath(),
+                               idxs=["allowedRolesAndUsers"],
+                               update_metadata=["allowedRolesAndUsers"])
+        # a no-op for the objects whose local roles were changed
+        obj._p_deactivate()
+        count += 1
+        if count % FLUSH_EVERY == 0:
+            # write the changed objects out, so they can leave the cache
+            transaction.savepoint(optimistic=True)
 
 
 def _set_user_property(user, key, value):
@@ -382,6 +448,7 @@ class Contact(Person):
         # longer grants access on the client tree.
         if IClient.providedBy(self.aq_parent):
             _set_user_property(user, CLIENT_UID_KEY, "")
+            revoke_owner_on_client_tree(self.aq_parent, user.getId())
 
         return True
 
