@@ -4,6 +4,7 @@ Changelog
 2.7.0 (unreleased)
 ------------------
 
+- #3104 Reopen a submitted worksheet when a blank, control or duplicate is added
 - #3102 Clean up the site setup
 - #3107 Fix ASTM results attributed to a retired instrument registration
 - #3101 Fix the reindex of client-tree content rereading the catalog metadata

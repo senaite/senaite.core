@@ -246,12 +246,16 @@ are in `to_be_verified` state:
     >>> api.get_workflow_status_of(worksheet)
     'to_be_verified'
 
-And now, I cannot add duplicates anymore:
+Adding duplicates again reopens the worksheet, the same way adding a routine
+analysis does:
 
-    >>> worksheet.addDuplicateAnalyses(1)
-    []
-    >>> len(worksheet.getDuplicateAnalyses())
-    1
+    >>> added = worksheet.addDuplicateAnalyses(1)
+    >>> len(added) > 0
+    True
+    >>> len(worksheet.getDuplicateAnalyses()) > 1
+    True
+    >>> api.get_workflow_status_of(worksheet)
+    'open'
 
 
 Check permissions for Assign transition
