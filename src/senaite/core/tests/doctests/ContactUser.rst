@@ -465,3 +465,18 @@ Local roles of other users on the batch are kept:
     ()
     >>> batch.get_local_roles_for_userid(user1.id)
     ('Owner',)
+
+A stale entry in the catalogs, whose object is gone, does not stop the unlink:
+
+    >>> contact1.setUser(user1)
+    True
+    >>> stale = create(client1, "Batch", title="Stale batch of user 1")
+    >>> stale.manage_setLocalRoles(user1.id, ["Owner"])
+    >>> stale.reindexObject(idxs=["allowedRolesAndUsers"])
+    >>> client1._delObject(stale.getId(), suppress_events=True)
+
+    >>> contact1.unlinkUser()
+    True
+
+    >>> batch.get_local_roles_for_userid(user1.id)
+    ()

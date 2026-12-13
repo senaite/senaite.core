@@ -20,6 +20,7 @@
 
 import types
 
+import transaction
 from AccessControl import ClassSecurityInfo
 from Acquisition import aq_inner
 from Acquisition import aq_parent
@@ -37,6 +38,7 @@ from plone.supermodel import model
 from Products.CMFCore import permissions
 from Products.PluggableAuthService.interfaces.plugins import \
     IPropertiesPlugin
+from senaite.core.api.catalog import get_loaded_object
 from senaite.core.catalog import CONTACT_CATALOG
 from senaite.core.content.person import IPersonSchema
 from senaite.core.content.person import Person
@@ -48,6 +50,9 @@ from zope.interface import implementer
 
 CONTACT_UID_KEY = "linked_contact_uid"
 CLIENT_UID_KEY = "linked_client_uid"
+
+# Objects to process before a savepoint, when unlinking a contact
+FLUSH_EVERY = 500
 
 
 MUTABLE_PROPERTIES_PLUGIN_ID = "mutable_properties"
@@ -61,23 +66,22 @@ def get_security_catalogs(portal):
                   catalogs)
 
 
-def get_viewable_client_objects(client, user_id):
-    """Return the objects of the client tree the user can view by a local role
+def get_viewable_client_brains(client, user_id):
+    """Return the catalog entries of the client tree the user can view by a
+    local role, as tuples of catalog and brain
 
     The catalogs carry a `user:<id>` token in `allowedRolesAndUsers` for every
     object the user can view through a local role, either set on the object
-    itself or acquired from a parent
+    itself or acquired from a parent. An object indexed in more than one
+    catalog is returned once for each of them.
     """
     query = {
         "path": {"query": get_path(client)},
         "allowedRolesAndUsers": "user:{}".format(user_id),
     }
-    objects = {}
     for catalog in get_security_catalogs(api.portal.get()):
         for brain in catalog.unrestrictedSearchResults(query):
-            obj = brain._unrestrictedGetObject()
-            objects[get_path(obj)] = obj
-    return objects.values()
+            yield catalog, brain
 
 
 def revoke_owner_on_client_tree(client, user_id):
@@ -85,15 +89,28 @@ def revoke_owner_on_client_tree(client, user_id):
 
     Objects created by a client user carry a persistent Owner local role for
     that user, besides the dynamic one granted while the user is linked to the
-    client. Unless revoked, the user keeps access to them once unlinked
+    client. Unless revoked, the user keeps access to them once unlinked.
+
+    Every entry is reindexed, as some objects only acquire the role from a
+    parent. Only `allowedRolesAndUsers` changes, so no metadata is computed.
     """
-    objects = get_viewable_client_objects(client, user_id)
-    for obj in objects:
+    count = 0
+    for catalog, brain in get_viewable_client_brains(client, user_id):
+        obj = get_loaded_object(brain, unrestricted=True)
+        if obj is None:
+            # a stale entry, or an object that cannot be loaded
+            continue
         if "Owner" in obj.get_local_roles_for_userid(user_id):
             sec_api.revoke_local_roles_for(obj, roles=["Owner"], user=user_id)
-    # reindex all of them, as some only acquire the role from a parent
-    for obj in objects:
-        obj.reindexObject(idxs=["allowedRolesAndUsers"])
+        catalog.catalog_object(obj, brain.getPath(),
+                               idxs=["allowedRolesAndUsers"],
+                               update_metadata=0)
+        # a no-op for the objects whose local roles were changed
+        obj._p_deactivate()
+        count += 1
+        if count % FLUSH_EVERY == 0:
+            # write the changed objects out, so they can leave the cache
+            transaction.savepoint(optimistic=True)
 
 
 def _set_user_property(user, key, value):
