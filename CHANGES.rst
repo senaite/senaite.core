@@ -5,6 +5,7 @@ Changelog
 ------------------
 
 - #3111 Fix the setup items not found by the title of their calculation, department, sample point or sample type
+- #3110 Show the services of a calculation in the calculations listing
 - #3109 Fix the dependants of a service not found after the migration of the calculations
 - #3108 Reject result variables of a service that are variables of its calculation
 - #3106 Fix the ajax form stopping at its status messages since the Babel 8 build
