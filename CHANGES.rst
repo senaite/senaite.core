@@ -4,6 +4,7 @@ Changelog
 2.7.0 (unreleased)
 ------------------
 
+- #3110 Show the services of a calculation in the calculations listing
 - #3109 Fix the dependants of a service not found after the migration of the calculations
 - #3108 Reject result variables of a service that are variables of its calculation
 - #3106 Fix the ajax form stopping at its status messages since the Babel 8 build
