@@ -1716,10 +1716,11 @@ class AnalysisRequest(BaseFolder, ClientAwareMixin):
 
     @security.private
     def reindex_analyses(self, idxs):
-        """Reindex the analyses of this sample in the indexes that take
-        their value from it
+        """Reindex the analyses of this sample and their duplicates in
+        worksheets in the indexes that take their value from it
         """
-        for analysis in self.objectValues("Analysis"):
+        analyses = self.objectValues("Analysis")
+        for analysis in analyses + self._getDuplicateAnalyses():
             analysis.reindexObject(idxs=idxs)
 
     def getDefaultMemberDiscount(self):

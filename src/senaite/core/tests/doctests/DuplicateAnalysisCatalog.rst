@@ -2,7 +2,8 @@ Duplicate analyses in the catalog
 =================================
 
 A duplicate analysis lives in a worksheet, but takes values like the
-priority from the sample of the analysis it duplicates. When such a value
+priority or the sample point from the sample of the analysis it
+duplicates. When such a value
 of the sample changes, the duplicates are reindexed together with the
 analyses of the sample.
 
@@ -58,6 +59,7 @@ We need to create some basic objects for the test:
     >>> department = api.create(setup.departments, "Department", title="Chemistry", Manager=labcontact)
     >>> category = api.create(setup.analysiscategories, "AnalysisCategory", title="Metals", Department=department)
     >>> Cu = api.create(bikasetup.bika_analysisservices, "AnalysisService", title="Copper", Keyword="Cu", Category=category.UID())
+    >>> samplepoint = api.create(setup.samplepoints, "SamplePoint", title="Well 1")
 
 
 Priority of the sample
@@ -89,3 +91,25 @@ When the priority of the sample changes, both are reindexed:
     '1'
     >>> indexed_priority(duplicate)
     '1'
+
+
+Sample point of the sample
+..........................
+
+The analyses are searched by the sample point of their sample. When it
+changes, the duplicates are reindexed as well:
+
+    >>> def indexed_sample_point(analysis):
+    ...     catalog = api.get_tool(ANALYSIS_CATALOG)
+    ...     query = {"UID": api.get_uid(analysis),
+    ...              "getSamplePointUID": api.get_uid(samplepoint)}
+    ...     return len(catalog(query)) == 1
+
+    >>> indexed_sample_point(duplicate)
+    False
+
+    >>> sample.setSamplePoint(samplepoint)
+    >>> indexed_sample_point(analysis)
+    True
+    >>> indexed_sample_point(duplicate)
+    True
