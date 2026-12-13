@@ -156,3 +156,146 @@ Checking the dependants of `Test2` should not cause an infinite recursion:
     >>> deps = get_calculation_dependants_for(Test2)
     >>> sorted(map(lambda d: d.getKeyword(), deps.values()))
     []
+
+
+Calculation variables
+.....................
+
+The analysis takes the variables (interim fields) of its calculation from the
+calculation itself. A result variable of the service with the keyword of a
+calculation variable would be ignored, so the service must not define it.
+
+    >>> from senaite.core.api.analysisservice import check_interim
+    >>> from senaite.core.api.analysisservice import get_calculation_interim_keywords
+
+Create a calculation with two variables:
+
+    >>> calc2 = api.create(calculations, "Calculation", title="Calculation 2")
+    >>> calc2.setInterimFields([
+    ...     {"keyword": "x_A", "title": "Variable A", "value": "1"},
+    ...     {"keyword": "x_B", "title": "Variable B", "value": "2"},
+    ... ])
+    >>> calc2.setFormula("[x_A] + [x_B]")
+
+    >>> get_calculation_interim_keywords(calc2)
+    ['x_A', 'x_B']
+
+    >>> get_calculation_interim_keywords(api.get_uid(calc2))
+    ['x_A', 'x_B']
+
+    >>> get_calculation_interim_keywords(None)
+    []
+
+A result variable with another keyword is fine:
+
+    >>> check_interim({"keyword": "x_C", "title": "Variable C"}, calc2) is None
+    True
+
+But not one with the keyword of a calculation variable:
+
+    >>> message = check_interim({"keyword": "x_A", "title": "Other"}, calc2)
+    >>> api.to_utf8(api.safe_unicode(message))
+    "Validation failed: '${keyword}' is already a variable of the calculation '${calculation}'"
+    >>> message.mapping["keyword"], message.mapping["calculation"]
+    (u'x_A', u'Calculation 2')
+
+Without calculation, every result variable is fine:
+
+    >>> check_interim({"keyword": "x_A", "title": "Other"}, None) is None
+    True
+
+The validator of the result variables of a service applies this check with the
+calculation submitted in the same form:
+
+    >>> from bika.lims.validators import InterimFieldsValidator
+    >>> service = api.create(analysisservices, "AnalysisService", title="Sum", Keyword="Sum")
+    >>> field = service.getField("InterimFields")
+
+    >>> def validate(interims, calculation):
+    ...     request.form["InterimFields"] = interims
+    ...     request.form["Calculation"] = calculation
+    ...     request[service.getId() + "InterimFields"] = False
+    ...     validator = InterimFieldsValidator()
+    ...     return validator(interims[0]["keyword"], instance=service, field=field)
+
+    >>> validate([{"keyword": "x_C", "title": "Variable C"}], api.get_uid(calc2))
+    True
+
+    >>> validate([{"keyword": "x_A", "title": "Other"}], api.get_uid(calc2))
+    "Validation failed: 'x_A' is already a variable of the calculation 'Calculation 2'"
+
+Without a calculation in the form, the service may use the keyword, with the
+title the other calculations use for it:
+
+    >>> validate([{"keyword": "x_A", "title": "Variable A"}], "")
+    True
+
+The upgrade step removes the result variables that are calculation variables
+from the services:
+
+    >>> from senaite.core.upgrade.v02_07_000 import _strip_calc_interims
+    >>> service.setCalculation(calc2)
+    >>> service.setInterimFields([
+    ...     {"keyword": "x_A", "title": "Other", "value": "5"},
+    ...     {"keyword": "x_C", "title": "Variable C", "value": "3"},
+    ... ])
+    >>> _strip_calc_interims(service)
+    >>> [interim.get("keyword") for interim in service.getInterimFields()]
+    ['x_C']
+
+
+Back references of calculations
+...............................
+
+The dependants of a service are found through the back references between
+services and calculations. The migration of the calculations to Dexterity did
+not keep them, and an upgrade step links them again.
+
+    >>> from bika.lims.browser.fields.uidreferencefield import get_storage
+    >>> from senaite.core.schema.uidreferencefield import get_backref_storage
+    >>> from senaite.core.upgrade.v02_07_000 import link_calculation_backrefs
+
+    >>> Pb = api.create(analysisservices, "AnalysisService", title="Lead", Keyword="Pb")
+    >>> PbX2 = api.create(analysisservices, "AnalysisService", title="Lead doubled", Keyword="PbX2")
+    >>> calc_pb = api.create(calculations, "Calculation", title="Double Lead")
+    >>> calc_pb.setFormula("[Pb] * 2")
+    >>> PbX2.setCalculation(calc_pb)
+
+    >>> deps = get_calculation_dependants_for(Pb)
+    >>> sorted(map(lambda d: d.getKeyword(), deps.values()))
+    ['PbX2']
+
+Remove the back references, as the migration left them:
+
+    >>> get_storage(calc_pb).pop("AnalysisServiceCalculation")
+    [...]
+    >>> get_backref_storage(Pb).pop("CalculationDependentServices")
+    [...]
+
+    >>> get_calculation_dependants_for(Pb)
+    {}
+
+Link them again:
+
+    >>> link_calculation_backrefs()
+
+    >>> deps = get_calculation_dependants_for(Pb)
+    >>> sorted(map(lambda d: d.getKeyword(), deps.values()))
+    ['PbX2']
+
+A back reference to a calculation that does not exist anymore is skipped when
+the dependants are searched, and removed when the back references are linked
+again:
+
+    >>> get_backref_storage(Pb)["CalculationDependentServices"].append("0" * 32)
+    >>> deps = get_calculation_dependants_for(Pb)
+    >>> sorted(map(lambda d: d.getKeyword(), deps.values()))
+    ['PbX2']
+
+Linking them twice does not duplicate them:
+
+    >>> link_calculation_backrefs()
+    >>> list(get_storage(calc_pb)["AnalysisServiceCalculation"]) == [api.get_uid(PbX2)]
+    True
+    >>> list(get_backref_storage(Pb)["CalculationDependentServices"]) == [api.get_uid(calc_pb)]
+    True
