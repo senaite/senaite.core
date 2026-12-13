@@ -2338,8 +2338,9 @@ class AnalysisRequest(BaseFolder, ClientAwareMixin):
 
         Duplicates live in worksheets, not in the sample, so they are found
         by the ID of the sample they take their values from. They are
-        searched unrestricted, as the catalog has to be updated whoever
-        changes the sample.
+        searched unrestricted: a client user may change e.g. the priority of
+        a received sample, but cannot view the worksheets and their
+        duplicates, which would then keep the old values in the catalog.
         """
         query = {
             "portal_type": "DuplicateAnalysis",
