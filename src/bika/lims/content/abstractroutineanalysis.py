@@ -270,6 +270,24 @@ class AbstractRoutineAnalysis(AbstractAnalysis, ClientAwareMixin):
         return sample.getRawSampleType()
 
     @security.public
+    def getSamplePointUID(self):
+        """The UID of the sample point of the sample, for the catalog
+        """
+        sample = self.getRequest()
+        if not sample:
+            return None
+        return sample.getRawSamplePoint()
+
+    @security.public
+    def getBatchUID(self):
+        """The UID of the batch of the sample, for the catalog
+        """
+        sample = self.getRequest()
+        if not sample:
+            return None
+        return sample.getBatchUID()
+
+    @security.public
     def getResultsRange(self):
         """Returns the valid result range for this routine analysis
 
