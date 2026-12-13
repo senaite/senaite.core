@@ -1265,11 +1265,37 @@ def _strip_calc_interims(service):
     ]
     if len(filtered) == len(service_interims):
         return
+    calc_interims = {i.get("keyword"): i for i in calc.getInterimFields()}
+    for interim in service_interims:
+        calc_interim = calc_interims.get(interim.get("keyword"))
+        if calc_interim:
+            log_interim_differences(service, interim, calc_interim)
     service.setInterimFields(filtered)
     logger.info(
         "Stripped {0} calc interim(s) from service '{1}'".format(
             len(service_interims) - len(filtered),
             api.get_title(service)))
+
+
+def log_interim_differences(service, interim, calc_interim):
+    """Log the keys in which the interim of the service differs from the
+    interim of the calculation
+    """
+    keys = get_interim_differences(interim, calc_interim)
+    if not keys:
+        return
+    logger.warning(
+        "Removed interim '{0}' of service '{1}' that differs from the "
+        "interim of its calculation in: {2}".format(
+            interim.get("keyword"), api.get_path(service), ", ".join(keys)))
+
+
+def get_interim_differences(interim, other):
+    """Returns the sorted keys whose values differ between both interims
+    """
+    keys = set(interim.keys()) | set(other.keys())
+    return sorted(key for key in keys
+                  if (interim.get(key) or "") != (other.get(key) or ""))
 
 
 def remove_calculations_from_repositorytool():
@@ -3763,3 +3789,15 @@ def rename_attachments_catalog(tool):
     portal.manage_delObjects([old_catalog_id])
     logger.info("Moved %s objects to '%s' and removed '%s'"
                 % (total, ATTACHMENTS_CATALOG, old_catalog_id))
+
+
+@upgradestep(product, version)
+def remove_calculation_interims_from_services(tool):
+    """Remove the result variables of the services that are variables of the
+    calculation of the service as well
+
+    The migration of the calculations removed them once, but the form of the
+    service accepted them again afterwards. The analysis takes the variables
+    of the calculation from the calculation itself, so they were ignored.
+    """
+    strip_calc_interims_from_services(tool)

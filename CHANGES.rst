@@ -4,6 +4,7 @@ Changelog
 2.7.0 (unreleased)
 ------------------
 
+- #3108 Reject result variables of a service that are variables of its calculation
 - #3106 Fix the ajax form stopping at its status messages since the Babel 8 build
 - #3104 Reopen a submitted worksheet when a blank, control or duplicate is added
 - #3102 Clean up the site setup
