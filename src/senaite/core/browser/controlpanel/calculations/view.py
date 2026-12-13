@@ -134,8 +134,21 @@ class CalculationsView(ListingView):
         })
         item["replace"]["Title"] = get_link_for(obj)
 
-        # active services the calculation is assigned to
-        services = filter(api.is_active, get_services_for_calculation(obj))
+        # services the calculation is assigned to, the inactive ones in grey
+        services = get_services_for_calculation(obj)
         item["Services"] = ", ".join(map(api.get_title, services))
-        item["replace"]["Services"] = ", ".join(map(get_link_for, services))
+        item["replace"]["Services"] = ", ".join(
+            map(self.get_service_link, services))
         return item
+
+    def get_service_link(self, service):
+        """Returns the link to the service, greyed out and labeled if inactive
+        """
+        if api.is_active(service):
+            return get_link_for(service)
+        inactive = translate(_(u"Inactive"), to_utf8=False)
+        link = get_link_for(service, css_class="text-secondary",
+                            title=inactive)
+        label = u'<span class="badge badge-secondary">{}</span>'.format(
+            inactive)
+        return u"{} {}".format(link, label)
