@@ -5,6 +5,7 @@ Changelog
 ------------------
 
 - #3113 List sample partitions always under their primary sample
+- #3103 Index analyses by fields of their sample and of their result
 - #3110 Show the services of a calculation in the calculations listing
 - #3109 Fix the dependants of a service not found after the migration of the calculations
 - #3108 Reject result variables of a service that are variables of its calculation
