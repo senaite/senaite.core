@@ -92,10 +92,15 @@ def revoke_owner_on_client_tree(client, user_id):
     client. Unless revoked, the user keeps access to them once unlinked.
 
     Every entry is reindexed, as some objects only acquire the role from a
-    parent. Only `allowedRolesAndUsers` changes, so no metadata is computed.
+    parent, e.g. the analyses of a sample the user created. The entries are
+    processed in path order, so that the role is revoked on a parent before
+    its children are reindexed, whatever catalog they are in. Only
+    `allowedRolesAndUsers` changes, in the index and in the metadata.
     """
+    entries = sorted(get_viewable_client_brains(client, user_id),
+                     key=lambda entry: entry[1].getPath())
     count = 0
-    for catalog, brain in get_viewable_client_brains(client, user_id):
+    for catalog, brain in entries:
         obj = get_loaded_object(brain, unrestricted=True)
         if obj is None:
             # a stale entry, or an object that cannot be loaded
@@ -104,7 +109,7 @@ def revoke_owner_on_client_tree(client, user_id):
             sec_api.revoke_local_roles_for(obj, roles=["Owner"], user=user_id)
         catalog.catalog_object(obj, brain.getPath(),
                                idxs=["allowedRolesAndUsers"],
-                               update_metadata=0)
+                               update_metadata=["allowedRolesAndUsers"])
         # a no-op for the objects whose local roles were changed
         obj._p_deactivate()
         count += 1

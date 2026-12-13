@@ -480,3 +480,51 @@ A stale entry in the catalogs, whose object is gone, does not stop the unlink:
 
     >>> batch.get_local_roles_for_userid(user1.id)
     ()
+
+
+The analyses of a sample the user created only acquire the role from the
+sample. They are reindexed after the role is revoked on the sample, so
+neither their index entry nor their metadata keeps the user:
+
+    >>> from bika.lims.utils.analysisrequest import create_analysisrequest
+    >>> from bika.lims.workflow import doActionFor
+    >>> from DateTime import DateTime
+    >>> from senaite.core.catalog import ANALYSIS_CATALOG
+    >>> request = self.request
+    >>> setup = portal.setup
+    >>> sampletype = create(setup.sampletypes, "SampleType", title="Water", Prefix="W")
+    >>> Cu = create(bika_setup.bika_analysisservices, "AnalysisService", title="Copper", Keyword="Cu")
+    >>> Fe = create(bika_setup.bika_analysisservices, "AnalysisService", title="Iron", Keyword="Fe")
+
+    >>> contact1.setUser(user1)
+    True
+    >>> values = {"Client": client1.UID(), "Contact": contact1.UID(),
+    ...           "DateSampled": DateTime(), "SampleType": sampletype.UID()}
+    >>> sample = create_analysisrequest(client1, request, values, [Cu.UID()])
+    >>> sample.manage_setLocalRoles(user1.id, ["Owner"])
+    >>> sample.reindexObjectSecurity()
+
+A lab user adds another analysis:
+
+    >>> sample.setAnalyses([Cu, Fe])
+    >>> analyses = sample.getAnalyses(full_objects=True)
+    >>> len(analyses)
+    2
+
+    >>> def analysis_tokens(analysis):
+    ...     catalog = senaite_api.get_tool(ANALYSIS_CATALOG)
+    ...     brain = catalog.unrestrictedSearchResults(UID=senaite_api.get_uid(analysis))[0]
+    ...     token = "user:" + user1.id
+    ...     indexed = catalog.getIndexDataForRID(brain.getRID())["allowedRolesAndUsers"]
+    ...     return token in indexed, token in brain.allowedRolesAndUsers
+
+    >>> map(analysis_tokens, analyses)
+    [(True, True), (True, True)]
+
+    >>> contact1.unlinkUser()
+    True
+
+    >>> sample.get_local_roles_for_userid(user1.id)
+    ()
+    >>> map(analysis_tokens, analyses)
+    [(False, False), (False, False)]
