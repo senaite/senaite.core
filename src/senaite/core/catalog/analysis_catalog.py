@@ -32,10 +32,12 @@ INDEXES = BASE_INDEXES + [
     # id, indexed attribute, type
     ("getAnalyst", "", "FieldIndex"),
     ("getAncestorsUIDs", "", "KeywordIndex"),
+    ("getBatchUID", "", "FieldIndex"),
     ("getCategoryUID", "", "FieldIndex"),
     ("getClientTitle", "", "FieldIndex"),
     ("getClientUID", "", "FieldIndex"),
     ("getDateReceived", "", "DateIndex"),
+    ("getDateSampled", "", "DateIndex"),
     ("getDueDate", "", "DateIndex"),
     ("getInstrumentUID", "", "FieldIndex"),
     ("getKeyword", "", "FieldIndex"),
@@ -44,11 +46,14 @@ INDEXES = BASE_INDEXES + [
     ("getReferenceAnalysesGroupID", "", "FieldIndex"),
     ("getRequestID", "", "FieldIndex"),
     ("getResultCaptureDate", "", "DateIndex"),
+    ("getSamplePointUID", "", "FieldIndex"),
     ("getSampleTypeUID", "", "FieldIndex"),
     ("getServiceUID", "", "FieldIndex"),
     ("getWorksheetUID", "", "FieldIndex"),
     ("sortable_title", "", "FieldIndex"),
     ("has_calculation", "", "BooleanIndex"),
+    ("is_out_of_range", "", "BooleanIndex"),
+    ("getSubmittedBy", "", "FieldIndex"),
 ]
 
 COLUMNS = BASE_COLUMNS + [
@@ -84,6 +89,11 @@ COLUMNS = BASE_COLUMNS + [
     "getUnit",
     "getVerificators",
     "isSelfVerificationEnabled",
+    # the result as a number, at a detection limit, against its range
+    "numeric_result",
+    "detection_limit",
+    "results_range",
+    "is_out_of_range",
 ]
 
 TYPES = [
