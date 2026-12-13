@@ -61,6 +61,7 @@ from senaite.core.api.catalog import get_loaded_object_by_path
 from senaite.core.api.catalog import reindex_index
 from senaite.core.catalog import ANALYSIS_CATALOG
 from senaite.core.catalog import ATTACHMENTS_CATALOG
+from senaite.core.catalog import AUTOIMPORTLOG_CATALOG
 from senaite.core.catalog import CONTACT_CATALOG
 from senaite.core.catalog import REPORT_CATALOG
 from senaite.core.catalog import SAMPLE_CATALOG
@@ -118,6 +119,7 @@ PARTITION_REFERENCES = ("container", "preservation", "sampletype")
 REMOVE_AT_TYPES = [
     "ARReport",
     "AuditLog",
+    "AutoImportLog",
     "Contact",
     "Laboratory",
     "Calculation",
@@ -1620,6 +1622,132 @@ def migrate_suppliercontact_to_dx(src):
     target.reindexObject()
 
     logger.info("Migrated SupplierContact from %s -> %s" % (src, target))
+
+
+@upgradestep(product, version)
+def migrate_autoimportlogs_to_dx(tool):
+    """Migrate AutoImportLog objects from Archetypes to Dexterity
+    """
+    logger.info("Migrating Auto Import Logs to Dexterity ...")
+
+    # Ensure old AT types are flushed first
+    remove_at_portal_types(tool, REMOVE_AT_TYPES)
+
+    # run required import steps
+    import_typeinfo(tool, profile)
+
+    catalog = api.get_tool(AUTOIMPORTLOG_CATALOG)
+
+    # the catalog definition was missing a comma between these two columns,
+    # so instances created before the fix do not hold them
+    if catalog:
+        add_catalog_column(catalog, "getLogTime")
+        add_catalog_column(catalog, "getResults")
+
+    # whoever runs the upgrade, every auto import log is migrated
+    brains = catalog.unrestrictedSearchResults(
+        {"portal_type": "AutoImportLog"}) if catalog else []
+    total = len(brains)
+    logger.info("Found {} Auto Import Logs to migrate".format(total))
+
+    for num, brain in enumerate(brains, start=1):
+        log = brain._unrestrictedGetObject()
+
+        if num % 100 == 0:
+            logger.info("Progress: {}/{} auto import logs migrated".format(
+                num, total))
+            transaction.savepoint()
+
+        # Skip if already migrated to Dexterity
+        if not api.is_at_content(log):
+            logger.info("[{}/{}] Already migrated: {}".format(
+                num, total, api.get_path(log)))
+            continue
+
+        migrate_autoimportlog_to_dx(log)
+
+    logger.info("Migrating Auto Import Logs to Dexterity [DONE]")
+
+
+def migrate_autoimportlog_fields(src, target):
+    """Copy the fields of an AutoImportLog from AT to DX
+
+    :param src: the source AT object
+    :param target: the target DX object
+    """
+    # NOTE: always convert string values to unicode for dexterity fields!
+    target.title = u""  # calculated
+    target.description = u""  # not used
+    target.setImportFile(api.safe_unicode(src.getImportFile() or ""))
+    target.setInstrument(src.getInstrument())
+    target.setInterface(api.safe_unicode(src.getInterface() or ""))
+    target.setResults(api.safe_unicode(src.getResults() or ""))
+    target.setLogTime(src.getLogTime())
+
+
+def migrate_autoimportlog_to_dx(src):
+    """Migrate an AT auto import log to DX in its own container
+
+    Auto import logs live inside the instrument they belong to, that is
+    Archetypes still, so there is no container to move here.
+
+    :param src: The source AT object
+    """
+    portal_type = "AutoImportLog"
+
+    if api.get_portal_type(src) != portal_type:
+        logger.error("Not a '{}' object: {}".format(portal_type, src))
+        return
+
+    # use a temporary ID, the original one is copied over at the end
+    target_id = tmpID()
+    destination = api.get_parent(src)
+
+    target = destination.get(target_id)
+    if not target:
+        # Don't use the api to skip the auto-id generation
+        target = createContent(portal_type, id=target_id)
+        destination._setObject(target_id, target)
+        target = destination._getOb(target_id)
+
+    migrate_autoimportlog_fields(src, target)
+
+    # Migrate the contents from AT to DX
+    migrator = getMultiAdapter((src, target), interface=IContentMigrator)
+
+    # copy all (raw) attributes from the source object to the target
+    migrator.copy_attributes(src, target)
+
+    # copy the UID, so the references to this log keep resolving
+    migrator.copy_uid(src, target)
+
+    # copy auditlog
+    migrator.copy_snapshots(src, target)
+
+    # copy creators
+    migrator.copy_creators(src, target)
+
+    # copy workflow history
+    migrator.copy_workflow_history(src, target)
+
+    # copy marker interfaces
+    migrator.copy_marker_interfaces(src, target)
+
+    # copy dates
+    migrator.copy_dates(src, target)
+
+    # uncatalog the source object
+    migrator.uncatalog_object(src)
+
+    # delete the old object
+    migrator.delete_object(src)
+
+    # change the ID *after* the original object was removed
+    migrator.copy_id(src, target)
+
+    target.reindexObject()
+
+    logger.info("Migrated AutoImportLog from %s -> %s" % (src, target))
 
 
 @upgradestep(product, version)

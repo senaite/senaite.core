@@ -3,6 +3,18 @@
     xmlns:genericsetup="http://namespaces.zope.org/genericsetup">
 
   <genericsetup:upgradeStep
+      title="SENAITE.CORE 2.7.0: Migrate AutoImportLog to Dexterity"
+      description="Convert the Archetypes AutoImportLog content type to
+                   Dexterity. The logs stay inside their instrument, so
+                   nothing is moved. Add the two catalog metadata columns a
+                   missing comma in the catalog definition kept from being
+                   created."
+      source="2772"
+      destination="2773"
+      handler=".v02_07_000.migrate_autoimportlogs_to_dx"
+      profile="senaite.core:default"/>
+
+  <genericsetup:upgradeStep
       title="SENAITE.CORE 2.7.0: Remove unused worksheet template columns"
       description="Drop the getWorksheetTemplateUID and getWorksheetTemplateURL
                    metadata columns from the worksheet catalog, that are not

@@ -54,6 +54,11 @@ Functional Helpers:
     ...     os.mkdir(folder)
     ...     return folder
 
+    >>> def auto_import_logs(instrument):
+    ...     logs = instrument.objectValues()
+    ...     return [log for log in logs
+    ...             if api.get_portal_type(log) == "AutoImportLog"]
+
     >>> def auto_import(user):
     ...     current_user = api.user.get_user()
     ...     login(portal, user)
@@ -156,7 +161,7 @@ Run the import view again:
 
 Autologs should be created:
 
-    >>> autolog = instrument.objectValues("AutoImportLog")[0] 
+    >>> autolog = auto_import_logs(instrument)[0] 
     >>> print autolog.getResults()
     2... [INFO] Parsing file .../results/import1.csv
     2... [INFO] End of file reached successfully: 1 objects, 3 analyses, 3 results
@@ -170,10 +175,25 @@ Autologs should be created:
     2... [INFO] Import finished successfully: 1 Samples and 3 results updated
 
     >>> autolog.getInterface()
-    'generic.two_dimension'
+    u'generic.two_dimension'
 
     >>> autolog.getImportFile()
-    'import1.csv'
+    u'import1.csv'
+
+The log is a Dexterity content, indexed in the auto import log catalog:
+
+    >>> from senaite.core.interfaces import IAutoImportLog
+    >>> from senaite.core.catalog import AUTOIMPORTLOG_CATALOG
+    >>> api.is_dexterity_content(autolog)
+    True
+
+    >>> IAutoImportLog.providedBy(autolog)
+    True
+
+    >>> logs = api.search({"portal_type": "AutoImportLog"},
+    ...                   AUTOIMPORTLOG_CATALOG)
+    >>> autolog in [api.get_object(log) for log in logs]
+    True
 
 
 Test import with interims
@@ -216,7 +236,7 @@ Check if the interims were imported correctly:
 
 Autologs should be created:
 
-    >>> autolog = instrument.objectValues("AutoImportLog")[1]
+    >>> autolog = auto_import_logs(instrument)[1]
     >>> print autolog.getResults()
     2... [INFO] Parsing file .../results/import2.csv
     2... [INFO] End of file reached successfully: 1 objects, 1 analyses, 1 results
@@ -270,7 +290,7 @@ Run the import view again:
 
 Autologs should be created:
 
-    >>> autolog = instrument.objectValues("AutoImportLog")[2]
+    >>> autolog = auto_import_logs(instrument)[2]
     >>> print autolog.getResults()
     2... [INFO] Parsing file .../results/import3.csv
     2... [INFO] End of file reached successfully: 1 objects, 3 analyses, 3 results
@@ -329,7 +349,7 @@ Run the import view again:
 
 Autologs should be created:
 
-    >>> autolog = instrument.objectValues("AutoImportLog")[3]
+    >>> autolog = auto_import_logs(instrument)[3]
     >>> print autolog.getResults()
     2... Parsing file .../results/import4.csv
     2... End of file reached successfully: 1 objects, 3 analyses, 3 results
@@ -395,7 +415,7 @@ overwritten:
 
 The log confirms the override setting was active:
 
-    >>> autolog = instrument.objectValues("AutoImportLog")[-1]
+    >>> autolog = auto_import_logs(instrument)[-1]
     >>> print autolog.getResults()
     2... [INFO] Parsing file .../results/import7.csv
     2... [INFO] End of file reached successfully: 1 objects, 1 analyses, 1 results
