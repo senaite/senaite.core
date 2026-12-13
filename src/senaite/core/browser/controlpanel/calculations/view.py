@@ -147,8 +147,7 @@ class CalculationsView(ListingView):
         if api.is_active(service):
             return get_link_for(service)
         inactive = translate(_(u"Inactive"), to_utf8=False)
-        link = get_link_for(service, css_class="text-secondary",
-                            title=inactive)
+        link = get_link_for(service, css_class="text-secondary")
         label = u'<span class="badge badge-secondary">{}</span>'.format(
             inactive)
         return u"{} {}".format(link, label)
