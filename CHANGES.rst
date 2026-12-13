@@ -4,6 +4,7 @@ Changelog
 2.7.0 (unreleased)
 ------------------
 
+- #3111 Fix the setup items not found by the title of their calculation, department, sample point or sample type
 - #3105 Revoke the Owner role on the client content when a contact is unlinked from its user
 - #3103 Index analyses by fields of their sample and of their result
 - #3110 Show the services of a calculation in the calculations listing

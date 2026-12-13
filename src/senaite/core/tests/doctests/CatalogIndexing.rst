@@ -404,3 +404,28 @@ A full refresh recomputes the whole record, so the sentinel is gone:
     >>> sample_catalog.catalog_object(sample, path, update_metadata=1)
     >>> get_meta("getClientID") == sample.getClientID()
     True
+
+
+Searchable text of setup items
+..............................
+
+The searchable text of the setup items includes the titles of the objects they
+reference, e.g. the calculation of a service, so that the service is found by
+the title of its calculation:
+
+    >>> calculations = portal.setup.calculations
+    >>> services = portal.bika_setup.bika_analysisservices
+    >>> calculation = api.create(calculations, "Calculation", title="Urine filtration")
+    >>> service = api.create(services, "AnalysisService", title="Eggs per mL", Keyword="EPM")
+    >>> service.setCalculation(calculation)
+    >>> service.reindexObject()
+
+    >>> query = {"portal_type": "AnalysisService", "listing_searchable_text": "filtration"}
+    >>> map(api.get_title, api.search(query, SETUP_CATALOG))
+    ['Eggs per mL']
+
+Referenced Dexterity contents are converted to their title, as Archetypes
+contents are:
+
+    >>> api.to_searchable_text_metadata(calculation)
+    u'Urine filtration'
