@@ -16,8 +16,10 @@
       <h1 class="documentFirstHeading"
           i18n:translate="">Site Setup</h1>
 
-      <p class="documentDescription text-secondary" i18n:translate="description_control_panel">
-        Configuration area for Plone and add-on Products.
+      <p class="documentDescription text-secondary"
+         i18n:domain="senaite.core"
+         i18n:translate="">
+        Configuration area for SENAITE and its add-ons.
       </p>
 
       <div class="portalMessage warning alert alert-warning"
@@ -92,88 +94,80 @@
         </span>
       </div>
 
-      <tal:category tal:repeat="category view/categories">
-        <tal:defs tal:define="sublist python:view.sublists(category.get('id'))">
-          <section class="portlet portletNavigationTree portletSiteSetup" tal:condition="sublist">
-            <strong class="portletHeader text-secondary" tal:content="category/title"
-                    i18n:translate="">Category</strong>
-            <div class="row">
-              <div class="col-sm-12">
-              <nav class="portletContent" tal:condition="sublist">
-                <ul class="nav nav-pills" tal:condition="sublist">
-                  <tal:actions tal:repeat="action sublist">
-                    <li class="nav-item col-sm-3" tal:condition="action/visible">
-                      <a href="#"
-                         class="nav-link"
-                         tal:define="icon action/icon"
-                         tal:attributes="href action/url">
-                        <span tal:attributes="class python:'icon-controlpanel-' + action['id'].replace('.', '_')"></span>
-                        <tal:title tal:content="action/title"
-                                   i18n:translate="">
-                          Title
-                        </tal:title>
-                      </a>
-                    </li>
-                  </tal:actions>
-                </ul>
-              </nav>
-              </div>
-            </div>
+      <div class="site-setup">
 
-            <div class="discreet"
-                 tal:condition="not:sublist"
-                 i18n:translate="label_no_prefs_panels_available">
-              No preference panels available.
-            </div>
-
+        <tal:category tal:repeat="category view/categories">
+          <section class="site-setup-category"
+                   tal:define="sublist python:view.sublists(category.get('id'))"
+                   tal:condition="sublist">
+            <h2 class="site-setup-category-title"
+                tal:content="category/title"
+                i18n:translate="">Category</h2>
+            <ul class="site-setup-items">
+              <tal:actions tal:repeat="action sublist">
+                <li tal:condition="action/visible">
+                  <a href="#"
+                     class="site-setup-item"
+                     tal:attributes="href action/url">
+                    <i aria-hidden="true"
+                       tal:attributes="class python:view.icon_for(action)"></i>
+                    <span tal:content="action/title"
+                          i18n:translate="">Title</span>
+                  </a>
+                </li>
+              </tal:actions>
+            </ul>
           </section>
-        </tal:defs>
-      </tal:category>
+        </tal:category>
 
-      <div class="visualClear"><!-- --></div>
+        <section class="site-setup-category site-setup-versions">
+          <h2 class="site-setup-category-title"
+              i18n:translate="heading_version_overview">Version Overview</h2>
+          <div class="site-setup-version-lists">
+            <ul class="site-setup-version-list">
+              <li tal:repeat="version view/senaite_versions"
+                  tal:content="version">Version</li>
+            </ul>
+            <ul class="site-setup-version-list site-setup-platform">
+              <li tal:repeat="version view/version_overview"
+                  tal:content="version">Version</li>
+              <tal:server tal:define="server_info view/server_info;
+                                      has_wsgi server_info/wsgi;">
+                <li>
+                  <tal:i18n i18n:translate="">WSGI:</tal:i18n>
+                  <span i18n:translate="" tal:condition="has_wsgi">On</span>
+                  <span i18n:translate="" tal:condition="not:has_wsgi">Off</span>
+                </li>
+                <li>
+                  <tal:i18n i18n:translate="">Server:</tal:i18n>
+                  <span>${server_info/server_name}</span>
+                  <span>${server_info/version}</span>
+                </li>
+              </tal:server>
+            </ul>
+          </div>
+          <p tal:condition="not:view/is_dev_mode"
+             class="site-setup-mode"
+             i18n:domain="senaite.core"
+             i18n:translate="">
+            You are running in "production mode". Some configuration changes
+            take effect only after a restart of the server. To enable the debug
+            mode on a development instance, set 'debug-mode=on' in the buildout
+            configuration, run buildout again and restart the server.
+          </p>
 
-      <h2 i18n:translate="heading_version_overview">Version Overview</h2>
-      <ul>
-        <tal:list-versions repeat="version view/version_overview">
-          <li tal:content="version">Version</li>
-        </tal:list-versions>
-        <tal:server tal:define="server_info view/server_info;
-                                has_wsgi server_info/wsgi;">
-          <li>
-            <tal:i18n i18n:translate="">WSGI:</tal:i18n>
-            <span i18n:translate="" tal:condition="has_wsgi">On</span>
-            <span i18n:translate="" tal:condition="not:has_wsgi">Off</span>
-          </li>
-          <li>
-            <tal:i18n i18n:translate="">Server:</tal:i18n>
-            <span>${server_info/server_name}</span>
-            <span>${server_info/version}</span>
-          </li>
-        </tal:server>
-      </ul>
+          <p tal:condition="view/is_dev_mode"
+             class="site-setup-mode"
+             i18n:domain="senaite.core"
+             i18n:translate="">
+            You are running in "debug mode". This mode is intended for
+            development: configuration changes are visible immediately, but the
+            site runs slower. To turn it off, set 'debug-mode=off' in the
+            buildout configuration, run buildout again and restart the server.
+          </p>
+        </section>
 
-      <p tal:condition="not:view/is_dev_mode"
-         class="discreet text-muted small"
-         i18n:translate="description_production_mode">
-        You are running in "production mode". This is the preferred mode of
-        operation for a live Plone site, but means that some
-        configuration changes will not take effect until your server is
-        restarted or a product refreshed. If this is a development instance,
-        and you want to enable debug mode, stop the server, set 'debug-mode=on'
-        in your buildout.cfg, re-run bin/buildout and then restart the server
-        process.
-      </p>
-
-      <p tal:condition="view/is_dev_mode"
-         class="discreet text-muted small"
-         i18n:translate="description_debug_mode">
-        You are running in "debug mode". This mode is intended for sites that
-        are under development. This allows many configuration changes to be
-        immediately visible, but will make your site run more slowly. To turn
-        off debug mode, stop the server, set 'debug-mode=off' in your
-        buildout.cfg, re-run bin/buildout and then restart the server
-        process.
-      </p>
+      </div>
 
     </div>
 

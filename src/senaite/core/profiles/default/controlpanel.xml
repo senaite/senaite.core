@@ -8,7 +8,7 @@
       title="SENAITE Registry"
       action_id="senaite.core.registry"
       appId="senaite.core"
-      category="Products"
+      category="plone-general"
       condition_expr=""
       icon_expr="string:++plone++senaite.core.static/assets/svg/setup.svg"
       url_expr="string:${portal_url}/@@senaite-controlpanel"
@@ -20,7 +20,7 @@
 
   <!-- Actions -->
   <configlet title="Actions" action_id="ActionSettings" appId="Plone"
-             category="plone-general" condition_expr="" icon_expr=""
+             category="plone-advanced" condition_expr="" icon_expr=""
              url_expr="string:${portal_url}/@@actions-controlpanel" visible="True">
     <permission>Manage portal</permission>
   </configlet>
@@ -95,11 +95,11 @@
     <permission>Manage portal</permission>
   </configlet>
 
-  <!-- Markup -->
+  <!-- Markup (hidden) -->
   <configlet title="Markup" action_id="MarkupSettings" appId="MarkupSettings"
              category="plone-content" condition_expr=""
              icon_expr="string:$portal_url/edit.png"
-             url_expr="string:${portal_url}/@@markup-controlpanel" visible="True">
+             url_expr="string:${portal_url}/@@markup-controlpanel" visible="False">
     <permission>Plone Site Setup: Markup</permission>
   </configlet>
 
