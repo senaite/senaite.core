@@ -5,6 +5,9 @@ Changelog
 ------------------
 
 - #3116 Reject variables of a calculation that its services have as result variables
+- #3115 Reindex the duplicates of the analyses of a sample along with them
+- #3111 Fix the setup items not found by the title of their calculation, department, sample point or sample type
+- #3105 Revoke the Owner role on the client content when a contact is unlinked from its user
 - #3103 Index analyses by fields of their sample and of their result
 - #3110 Show the services of a calculation in the calculations listing
 - #3109 Fix the dependants of a service not found after the migration of the calculations

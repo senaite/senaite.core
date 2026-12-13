@@ -85,6 +85,7 @@ from Products.CMFCore.permissions import View
 from Products.CMFCore.utils import getToolByName
 from Products.CMFPlone.utils import _createObjectByType
 from Products.CMFPlone.utils import safe_unicode
+from senaite.core.api.catalog import get_loaded_object
 from senaite.core.browser.fields.datetime import DateTimeField
 from senaite.core.browser.fields.records import RecordsField
 from senaite.core.browser.fields.remarksfield import RemarksField
@@ -1715,10 +1716,11 @@ class AnalysisRequest(BaseFolder, ClientAwareMixin):
 
     @security.private
     def reindex_analyses(self, idxs):
-        """Reindex the analyses of this sample in the indexes that take
-        their value from it
+        """Reindex the analyses of this sample and their duplicates in
+        worksheets in the indexes that take their value from it
         """
-        for analysis in self.objectValues("Analysis"):
+        analyses = self.objectValues("Analysis")
+        for analysis in analyses + self._getDuplicateAnalyses():
             analysis.reindexObject(idxs=idxs)
 
     def getDefaultMemberDiscount(self):
@@ -2339,15 +2341,37 @@ class AnalysisRequest(BaseFolder, ClientAwareMixin):
 
     @security.private
     def _reindexAnalyses(self, idxs=None, update_metadata=False):
+        """Reindex the analyses of this sample and their duplicates in
+        worksheets, which take values from this sample as well
+        """
         if not idxs and not update_metadata:
             return
         if not idxs:
             idxs = []
-        analyses = self.getAnalyses()
         catalog = getToolByName(self, ANALYSIS_CATALOG)
-        for analysis in analyses:
-            analysis_obj = analysis.getObject()
-            catalog.reindexObject(analysis_obj, idxs=idxs, update_metadata=1)
+        analyses = self.getAnalyses(full_objects=True)
+        for analysis in analyses + self._getDuplicateAnalyses():
+            catalog.reindexObject(analysis, idxs=idxs, update_metadata=1)
+
+    @security.private
+    def _getDuplicateAnalyses(self):
+        """Returns the duplicates of the analyses of this sample
+
+        Duplicates live in worksheets, not in the sample, so they are found
+        by the ID of the sample they take their values from. They are
+        searched unrestricted: a client user may change e.g. the priority of
+        a received sample, but cannot view the worksheets and their
+        duplicates, which would then keep the old values in the catalog.
+        """
+        query = {
+            "portal_type": "DuplicateAnalysis",
+            "getRequestID": self.getId(),
+        }
+        catalog = getToolByName(self, ANALYSIS_CATALOG)
+        brains = catalog.unrestrictedSearchResults(query)
+        duplicates = [get_loaded_object(brain, unrestricted=True)
+                      for brain in brains]
+        return filter(None, duplicates)
 
     def getPriorityText(self):
         """
