@@ -2492,8 +2492,11 @@ class AnalysisRequest(BaseFolder, ClientAwareMixin):
         """Sets the date sampled to this analysis request and to secondary
         analysis requests
         """
-        self.Schema().getField('DateSampled').set(self, value)
-        self.reindex_analyses(["getDateSampled"])
+        field = self.getField("DateSampled")
+        original_value = field.getRaw(self)
+        field.set(self, value)
+        if field.getRaw(self) != original_value:
+            self.reindex_analyses(["getDateSampled"])
         for secondary in self.getSecondaryAnalysisRequests():
             secondary.setDateSampled(value)
             secondary.reindexObject(idxs="getDateSampled")

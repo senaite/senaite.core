@@ -474,8 +474,8 @@ def index_analyses_by_sample_and_result(tool):
     """Index the analyses by fields of their sample and of their result
 
     Every analysis is loaded once and cataloged once, in the new indexes
-    and with all its metadata, which takes the new columns along. Filling
-    each index on its own would load every analysis once per index.
+    and the new metadata columns only. Filling each index on its own would
+    load every analysis once per index.
     """
     catalog = api.get_tool(ANALYSIS_CATALOG)
     for index, index_type in NEW_ANALYSIS_INDEXES:
@@ -487,11 +487,12 @@ def index_analyses_by_sample_and_result(tool):
     total = len(catalog)
     logger.info("Indexing %s analyses by sample and result ..." % total)
     for num, brain in enumerate(catalog.getAllBrains(), start=1):
-        obj = brain._unrestrictedGetObject()
+        obj = get_loaded_object(brain, unrestricted=True)
         if obj is None:
+            # a stale entry, or an object that cannot be loaded
             continue
         catalog.catalog_object(obj, brain.getPath(), idxs=indexes,
-                               update_metadata=1)
+                               update_metadata=list(NEW_ANALYSIS_COLUMNS))
         # Keep the memory of a large catalog in bounds
         obj._p_deactivate()
         if num % 1000 == 0:
