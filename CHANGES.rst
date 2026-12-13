@@ -5,6 +5,9 @@ Changelog
 ------------------
 
 - #3106 Fix the ajax form stopping at its status messages since the Babel 8 build
+- #3104 Reopen a submitted worksheet when a blank, control or duplicate is added
+- #3102 Clean up the site setup
+- #3107 Fix ASTM results attributed to a retired instrument registration
 - #3101 Fix the reindex of client-tree content rereading the catalog metadata
 - #3100 Fix moving the contents of objects migrated to Dexterity
 - #3099 Fix the label catalog keeps objects whose last label was removed

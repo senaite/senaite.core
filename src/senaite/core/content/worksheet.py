@@ -528,9 +528,8 @@ class Worksheet(Container):
         # has to be done once the analysis has been added to this worksheet
         reindex_request(analysis, idxs=["assigned_state"])
 
-        if api.get_review_status(self) != "open":
-            # Try to rollback the worksheet to prevent inconsistencies
-            doActionFor(self, "rollback_to_open")
+        # Try to rollback the worksheet to prevent inconsistencies
+        self.rollback_to_open()
 
         # Reindex Analysis
         analysis.reindexObject()
@@ -538,6 +537,22 @@ class Worksheet(Container):
         # Reindex Worksheet
         if reindex:
             self.reindexObject()
+
+    def can_add_qc_analyses(self):
+        """Returns whether blanks, controls and duplicates can be added
+
+        A worksheet whose results are all submitted goes to "to_be_verified"
+        on its own. Adding a reference or duplicate analysis there reopens it,
+        the same way adding a routine analysis does
+        """
+        state = api.get_workflow_status_of(self)
+        return state in ["open", "to_be_verified"]
+
+    def rollback_to_open(self):
+        """Transitions the worksheet back to "open" unless it is open already
+        """
+        if api.get_review_status(self) != "open":
+            doActionFor(self, "rollback_to_open")
 
     def removeAnalysis(self, analysis):
         """Unassigns the analysis passed in from the worksheet.
@@ -570,8 +585,8 @@ class Worksheet(Container):
                 service_uids.append(api.get_uid(service))
         service_uids = list(set(service_uids))
 
-        # Cannot add a reference analysis if not open
-        if api.get_workflow_status_of(self) != "open":
+        # Reference analyses can only be added while results are entered
+        if not self.can_add_qc_analyses():
             return []
 
         slot_to = to_int(slot)
@@ -604,6 +619,10 @@ class Worksheet(Container):
             if not ref_analysis:
                 continue
             ref_analyses.append(ref_analysis)
+
+        if ref_analyses:
+            # the worksheet has results to enter again
+            self.rollback_to_open()
 
         if reindex and ref_analyses:
             # reindex this worksheet once, after all the analyses are added
@@ -725,9 +744,8 @@ class Worksheet(Container):
             worksheet afterwards
         :return: the list of duplicate analyses added
         """
-        # Duplicate analyses can only be added if the state of the ws is open
-        # unless we are adding a retest
-        if api.get_workflow_status_of(self) != "open":
+        # Duplicate analyses can only be added while results are entered
+        if not self.can_add_qc_analyses():
             return []
 
         slot_from = to_int(src_slot, 0)
@@ -762,6 +780,10 @@ class Worksheet(Container):
             # All duplicates from the same slot must have the same group id
             ref_gid = ref_gid or duplicate.getReferenceAnalysesGroupID()
             duplicates.append(duplicate)
+
+        if duplicates:
+            # the worksheet has results to enter again
+            self.rollback_to_open()
 
         if reindex and duplicates:
             # reindex this worksheet once, after all the analyses are added
