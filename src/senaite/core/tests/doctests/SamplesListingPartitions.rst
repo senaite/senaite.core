@@ -183,13 +183,19 @@ A sample is listed as published only when all its partitions are finished
 as well. Otherwise it stays under "Active" with its partitions, so that
 open work does not disappear among the published samples.
 
+The view memoizes the catalog brains of the primaries in the request,
+for all views of the same request. A new state would only show in the next
+request, so the helper that sets it drops that cache:
+
     >>> from senaite.core.workflow import SAMPLE_WORKFLOW
+    >>> from zope.annotation.interfaces import IAnnotations
     >>> wf_tool = api.get_tool("portal_workflow")
     >>> def set_state(sample, state):
     ...     status = wf_tool.getStatusOf(SAMPLE_WORKFLOW, sample)
     ...     status["review_state"] = state
     ...     wf_tool.setStatusOf(SAMPLE_WORKFLOW, sample, status)
     ...     sample.reindexObject()
+    ...     IAnnotations(request).pop("plone.memoize", None)
 
 The primary and one partition are published, the other partition and the
 partition of the first partition are still received:
