@@ -415,3 +415,116 @@ The search should now omit this user from the search, so that it can not be link
     >>> linkable_user_ids = map(lambda x: x.get("id"), linkable_users)
     >>> user1.id in linkable_user_ids
     False
+
+
+Owner role on content created by the user
+.........................................
+
+Objects created by a client user carry a persistent `Owner` local role for
+that user, besides the dynamic one granted while the user is linked. We
+simulate this with a batch of the client:
+
+    >>> from bika.lims import api as senaite_api
+    >>> batch = create(client1, "Batch", title="Batch of user 1")
+    >>> batch.manage_setLocalRoles(user1.id, ["Owner"])
+    >>> batch.reindexObject(idxs=["allowedRolesAndUsers"])
+
+    >>> def user_can_find(obj, user_id):
+    ...     catalog = senaite_api.get_catalogs_for(obj)[0]
+    ...     query = {"UID": senaite_api.get_uid(obj),
+    ...              "allowedRolesAndUsers": "user:" + user_id}
+    ...     return len(catalog.unrestrictedSearchResults(query)) == 1
+
+    >>> user_can_find(batch, user1.id)
+    True
+
+Unlinking the user revokes that role as well, so the user can no longer find
+or open the batch:
+
+    >>> contact1.unlinkUser()
+    True
+
+    >>> batch.get_local_roles_for_userid(user1.id)
+    ()
+
+    >>> user_can_find(batch, user1.id)
+    False
+
+Local roles of other users on the batch are kept:
+
+    >>> user6 = ploneapi.user.create(email="contact-6@example.com", username="user-6", password=TEST_USER_PASSWORD)
+    >>> contact6 = create(client1, "Contact", "Contact-6")
+    >>> contact6.setUser(user6)
+    True
+    >>> batch.manage_setLocalRoles(user6.id, ["Owner"])
+    >>> batch.manage_setLocalRoles(user1.id, ["Owner"])
+    >>> batch.reindexObject(idxs=["allowedRolesAndUsers"])
+    >>> contact6.unlinkUser()
+    True
+    >>> batch.get_local_roles_for_userid(user6.id)
+    ()
+    >>> batch.get_local_roles_for_userid(user1.id)
+    ('Owner',)
+
+A stale entry in the catalogs, whose object is gone, does not stop the unlink:
+
+    >>> contact1.setUser(user1)
+    True
+    >>> stale = create(client1, "Batch", title="Stale batch of user 1")
+    >>> stale.manage_setLocalRoles(user1.id, ["Owner"])
+    >>> stale.reindexObject(idxs=["allowedRolesAndUsers"])
+    >>> client1._delObject(stale.getId(), suppress_events=True)
+
+    >>> contact1.unlinkUser()
+    True
+
+    >>> batch.get_local_roles_for_userid(user1.id)
+    ()
+
+
+The analyses of a sample the user created only acquire the role from the
+sample. They are reindexed after the role is revoked on the sample, so
+neither their index entry nor their metadata keeps the user:
+
+    >>> from bika.lims.utils.analysisrequest import create_analysisrequest
+    >>> from bika.lims.workflow import doActionFor
+    >>> from DateTime import DateTime
+    >>> from senaite.core.catalog import ANALYSIS_CATALOG
+    >>> request = self.request
+    >>> setup = portal.setup
+    >>> sampletype = create(setup.sampletypes, "SampleType", title="Water", Prefix="W")
+    >>> Cu = create(bika_setup.bika_analysisservices, "AnalysisService", title="Copper", Keyword="Cu")
+    >>> Fe = create(bika_setup.bika_analysisservices, "AnalysisService", title="Iron", Keyword="Fe")
+
+    >>> contact1.setUser(user1)
+    True
+    >>> values = {"Client": client1.UID(), "Contact": contact1.UID(),
+    ...           "DateSampled": DateTime(), "SampleType": sampletype.UID()}
+    >>> sample = create_analysisrequest(client1, request, values, [Cu.UID()])
+    >>> sample.manage_setLocalRoles(user1.id, ["Owner"])
+    >>> sample.reindexObjectSecurity()
+
+A lab user adds another analysis:
+
+    >>> sample.setAnalyses([Cu, Fe])
+    >>> analyses = sample.getAnalyses(full_objects=True)
+    >>> len(analyses)
+    2
+
+    >>> def analysis_tokens(analysis):
+    ...     catalog = senaite_api.get_tool(ANALYSIS_CATALOG)
+    ...     brain = catalog.unrestrictedSearchResults(UID=senaite_api.get_uid(analysis))[0]
+    ...     token = "user:" + user1.id
+    ...     indexed = catalog.getIndexDataForRID(brain.getRID())["allowedRolesAndUsers"]
+    ...     return token in indexed, token in brain.allowedRolesAndUsers
+
+    >>> map(analysis_tokens, analyses)
+    [(True, True), (True, True)]
+
+    >>> contact1.unlinkUser()
+    True
+
+    >>> sample.get_local_roles_for_userid(user1.id)
+    ()
+    >>> map(analysis_tokens, analyses)
+    [(False, False), (False, False)]

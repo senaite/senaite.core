@@ -3902,3 +3902,16 @@ def link_dependent_services_backrefs(calculation):
     field = api.get_fields(calculation).get("dependent_services")
     for service in calculation.getDependentServices():
         field.link_backref(service, calculation)
+
+
+@upgradestep(product, version)
+def reindex_setup_searchable_text(tool):
+    """Reindex the searchable text of the setup items
+
+    The titles of the calculation, the department, the sample point and the
+    sample type an item references were not included, and the ones of
+    referenced Dexterity contents were indexed as their representation.
+    """
+    logger.info("Reindexing the searchable text of the setup items ...")
+    reindex_index(SETUP_CATALOG, "listing_searchable_text")
+    logger.info("Reindexing the searchable text of the setup items [DONE]")
