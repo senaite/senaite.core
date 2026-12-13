@@ -27,8 +27,10 @@ from bika.lims import api
 from bika.lims import senaiteMessageFactory as _
 from bika.lims.api.analysisservice import get_by_keyword
 from senaite.core import logger
+from senaite.core.api.analysisservice import check_calculation_interim
 from senaite.core.i18n import translate
 from senaite.core.catalog import SETUP_CATALOG
+from senaite.core.interfaces import ICalculation
 from zope.interface import Invalid
 from z3c.form.error import ErrorViewSnippet
 from z3c.form.error import MultipleErrorViewSnippet
@@ -160,6 +162,25 @@ def calcs_interims_validator(calcs):
     return validate
 
 
+def services_interims_validator(calculation):
+    """Validate interim field keywords against the result variables of the
+    services the calculation is assigned to.
+
+    The analysis takes the variables of the calculation from the
+    calculation itself, so a result variable of such a service with the same
+    keyword would be ignored. Without a calculation (add form), there are no
+    services yet.
+    """
+    def validate(row):
+        if calculation is None:
+            return success(row)
+        message = check_calculation_interim(row, calculation)
+        if message:
+            return fail("services_interims_validator", translate(message))
+        return success(row)
+    return validate
+
+
 def choices_empty_keys_validator():
     def validate(choices):
         keys = map(lambda k: k.strip(), choices.keys())
@@ -251,6 +272,9 @@ class InterimFieldsValidator(validator.SimpleFieldValidator):
         rows = data.values()
         services = get_by_keyword([v['keyword'] for v in rows])
         ctx_uid = api.get_uid(self.context)
+        calculation = None
+        if ICalculation.providedBy(self.context):
+            calculation = self.context
         calcs = [api.get_object(c) for c in api.search(
             {"portal_type": "Calculation", "is_active": True},
             SETUP_CATALOG) if c.UID != ctx_uid]
@@ -266,6 +290,7 @@ class InterimFieldsValidator(validator.SimpleFieldValidator):
             field_wrapper('title', [non_blank_validator(),
                           no_dup_value_validator(rows)]),
             calcs_interims_validator(calcs),
+            services_interims_validator(calculation),
             choices_and_restype_validator(),
             field_wrapper('choices', [choices_syntax_validator()])
         ]

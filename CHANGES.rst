@@ -4,6 +4,7 @@ Changelog
 2.7.0 (unreleased)
 ------------------
 
+- #3116 Reject variables of a calculation that its services have as result variables
 - #3115 Reindex the duplicates of the analyses of a sample along with them
 - #3111 Fix the setup items not found by the title of their calculation, department, sample point or sample type
 - #3105 Revoke the Owner role on the client content when a contact is unlinked from its user
