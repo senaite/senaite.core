@@ -917,7 +917,7 @@ def remove_dashboard_registry_visibility(tool):
 
 @upgradestep(product, version)
 def import_controlpanel(tool):
-    """Import usersschema step from profiles
+    """Import controlpanel step from profiles
     """
     portal = tool.aq_inner.aq_parent
     setup = portal.portal_setup
