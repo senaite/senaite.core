@@ -21,9 +21,12 @@
 from bika.lims import api
 from plone.app.testing import TEST_USER_ID
 from plone.app.testing import setRoles
+from senaite.core.browser.samples.view import SamplesView
+from senaite.core.catalog import SAMPLE_CATALOG
 from senaite.core.catalog import SETUP_CATALOG
 from senaite.core.setuphandlers import setup_core_catalogs
 from senaite.core.tests.base import DataTestCase
+from senaite.core.upgrade.v02_07_000 import add_sample_progress_index
 from senaite.core.upgrade.v02_07_000 import reindex_empty_index
 
 INDEX = "sortable_title"
@@ -66,8 +69,42 @@ class TestSetupCoreCatalogs(DataTestCase):
         self.assertEqual(index.numObjects(), len(catalog) - 1)
 
 
+class TestSampleProgressIndex(DataTestCase):
+    """The Progress column of the samples listing sorts via the catalog
+    """
+
+    def test_progress_index_is_sortable(self):
+        catalog = api.get_tool(SAMPLE_CATALOG)
+        self.assertIn("getProgress", catalog.indexes())
+
+        # senaite.app.listing sorts via the catalog only when the index
+        # exposes documentToKeyMap (see is_valid_sort_index)
+        index = catalog._catalog.getIndex("getProgress")
+        self.assertTrue(hasattr(index, "documentToKeyMap"))
+
+        view = SamplesView(self.portal.samples, self.request)
+        self.assertTrue(view.is_valid_sort_index("getProgress"))
+
+        query = {"portal_type": "AnalysisRequest"}
+        brains = catalog(dict(query, sort_on="getProgress"))
+        self.assertEqual(len(brains), len(catalog(query)))
+
+    def test_upgrade_adds_index_to_existing_catalog(self):
+        catalog = api.get_tool(SAMPLE_CATALOG)
+        catalog.delIndex("getProgress")
+        self.assertNotIn("getProgress", catalog.indexes())
+
+        add_sample_progress_index(self.portal.portal_setup)
+
+        self.assertIn("getProgress", catalog.indexes())
+        samples = catalog(portal_type="AnalysisRequest")
+        num_indexed = catalog._catalog.getIndex("getProgress").numObjects()
+        self.assertEqual(num_indexed, len(samples))
+
+
 def test_suite():
     from unittest import TestSuite, makeSuite
     suite = TestSuite()
     suite.addTest(makeSuite(TestSetupCoreCatalogs))
+    suite.addTest(makeSuite(TestSampleProgressIndex))
     return suite

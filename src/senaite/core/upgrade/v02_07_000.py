@@ -204,6 +204,23 @@ def reindex_empty_index(catalog_id, index):
     logger.info("Reindexing '%s' in '%s' [DONE]" % (index, catalog_id))
 
 
+def add_sample_progress_index(tool):
+    """Add the getProgress index to the sample catalog
+
+    senaite.app.listing sorts the Progress column in memory when the catalog
+    has no getProgress index, which loads the whole result set. Indexing the
+    value lets the catalog sort and page the results.
+    """
+    logger.info("Adding 'getProgress' index to sample catalog ...")
+    catalog = api.get_tool(SAMPLE_CATALOG)
+    if not add_catalog_index(catalog, "getProgress", "", "FieldIndex"):
+        return
+
+    logger.info("Reindexing 'getProgress' in sample catalog ...")
+    reindex_index(SAMPLE_CATALOG, "getProgress")
+    logger.info("Reindexing 'getProgress' in sample catalog [DONE]")
+
+
 def get_calculation_import_modules(calculation):
     """The modules the Python imports of a calculation name
 
