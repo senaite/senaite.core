@@ -58,15 +58,20 @@ def get_calculation_dependants_for(service):
             service, relationship="CalculationDependentServices")
 
         for calc_uid in calc_uids:
-            # Get the calculation object
-            calc = api.get_object_by_uid(calc_uid)
+            # Get the calculation object, skip a stale back reference
+            calc = api.get_object_by_uid(calc_uid, default=None)
+            if calc is None:
+                continue
 
             # Get the Analysis Services which have this calculation assigned
             dep_service_uids = get_backreferences(
                 calc, relationship='AnalysisServiceCalculation')
 
             for dep_service_uid in dep_service_uids:
-                dep_service = api.get_object_by_uid(dep_service_uid)
+                dep_service = api.get_object_by_uid(
+                    dep_service_uid, default=None)
+                if dep_service is None:
+                    continue
 
                 # remember the dependent service
                 collector[dep_service_uid] = dep_service
@@ -186,6 +191,44 @@ def check_keyword(keyword, instance=None):
         if ref in calculation.getFormula():
             return _("Validation failed: keyword is already in use by "
                      "calculation '{}'").format(api.get_title(calculation))
+
+
+def get_calculation_interim_keywords(calculation):
+    """Returns the keywords of the interim fields of the calculation
+
+    :param calculation: Calculation object, brain or UID, or None
+    :returns: list of keywords
+    """
+    if not calculation:
+        return []
+    calculation = api.get_object(calculation)
+    return [interim.get("keyword") for interim in
+            calculation.getInterimFields()]
+
+
+def check_interim(interim, calculation):
+    """Checks if the interim field of a service is not a variable of the
+    calculation of the service already. Returns an error message if it is,
+    None otherwise
+
+    The analysis takes the variables of the calculation from the calculation
+    itself, so a result variable of the service with the same keyword would
+    be ignored.
+
+    :param interim: interim field of the service, a dict with a `keyword`
+    :param calculation: Calculation object, brain or UID, or None
+    """
+    keyword = interim.get("keyword")
+    if keyword not in get_calculation_interim_keywords(calculation):
+        return None
+    calculation = api.get_object(calculation)
+    return _(
+        "Validation failed: '${keyword}' is already a variable of the "
+        "calculation '${calculation}'",
+        mapping={
+            "keyword": api.safe_unicode(keyword),
+            "calculation": api.safe_unicode(api.get_title(calculation)),
+        })
 
 
 def get_by_keyword(keyword, full_objects=False):

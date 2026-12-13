@@ -133,3 +133,75 @@ And we cannot add analyses anymore:
 
     >>> analyses[0] in ws.getAnalyses()
     False
+
+
+Adding reference and duplicate analyses reopens the worksheet
+.............................................................
+
+A worksheet whose analyses are all submitted goes to "to_be_verified" on its
+own. Adding a blank, a control or a duplicate there reopens it, the same way
+adding a routine analysis does:
+
+    >>> supplier = api.create(setup.suppliers, "Supplier", Name="Naralabs")
+    >>> def new_reference(title, blank):
+    ...     results = [{"uid": api.get_uid(Cu), "result": "1",
+    ...                 "min": "0.9", "max": "1.1"}]
+    ...     return api.create(supplier, "ReferenceSample", title=title,
+    ...                       Blank=blank, ExpiryDate=DateTime() + 365,
+    ...                       ReferenceResults=results)
+
+    >>> def new_submitted_worksheet():
+    ...     sample = new_ar([Cu])
+    ...     worksheet = api.create(portal.worksheets, "Worksheet")
+    ...     worksheet.addAnalyses(sample.getAnalyses(full_objects=True))
+    ...     for analysis in worksheet.getAnalyses():
+    ...         analysis.setResult(12)
+    ...         success = do_action_for(analysis, "submit")
+    ...     return worksheet
+
+    >>> control = new_reference("Control Cu", False)
+    >>> ws = new_submitted_worksheet()
+    >>> api.get_workflow_status_of(ws)
+    'to_be_verified'
+
+    >>> controls = ws.addReferenceAnalyses(control, [api.get_uid(Cu)])
+    >>> len(controls)
+    1
+    >>> api.get_workflow_status_of(ws)
+    'open'
+
+The same for a blank:
+
+    >>> blank = new_reference("Blank Cu", True)
+    >>> ws = new_submitted_worksheet()
+    >>> blanks = ws.addReferenceAnalyses(blank, [api.get_uid(Cu)])
+    >>> len(blanks)
+    1
+    >>> api.get_workflow_status_of(ws)
+    'open'
+
+And for a duplicate:
+
+    >>> ws = new_submitted_worksheet()
+    >>> duplicates = ws.addDuplicateAnalyses(1)
+    >>> len(duplicates)
+    1
+    >>> api.get_workflow_status_of(ws)
+    'open'
+
+A verified worksheet does not take them:
+
+    >>> ws = new_submitted_worksheet()
+    >>> bikasetup.setSelfVerificationEnabled(True)
+    >>> for analysis in ws.getAnalyses():
+    ...     success = do_action_for(analysis, "verify")
+    >>> bikasetup.setSelfVerificationEnabled(False)
+    >>> api.get_workflow_status_of(ws)
+    'verified'
+
+    >>> ws.addReferenceAnalyses(control, [api.get_uid(Cu)])
+    []
+    >>> ws.addDuplicateAnalyses(1)
+    []
+    >>> api.get_workflow_status_of(ws)
+    'verified'
