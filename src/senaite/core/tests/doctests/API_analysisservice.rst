@@ -243,6 +243,41 @@ from the services:
     >>> [interim.get("keyword") for interim in service.getInterimFields()]
     ['x_C']
 
+The other way round, a calculation must not get a variable that a service it
+is assigned to has as a result variable already. `check_calculation_interim`
+returns the message:
+
+    >>> from senaite.core.api.analysisservice import check_calculation_interim
+    >>> message = check_calculation_interim({"keyword": "x_C"}, calc2)
+    >>> message.mapping["keyword"], message.mapping["service"]
+    (u'x_C', u'Sum')
+
+    >>> check_calculation_interim({"keyword": "x_D"}, calc2) is None
+    True
+
+The validator of the variables of a calculation applies this check:
+
+    >>> from senaite.core.content.calculation import ICalculationSchema
+    >>> from senaite.core.validators.interimfields import InterimFieldsValidator as CalculationInterimsValidator
+    >>> from z3c.form.error import MultipleErrors
+
+    >>> def validate_calculation(calculation, interims):
+    ...     field = ICalculationSchema["interim_fields"]
+    ...     validator = CalculationInterimsValidator(
+    ...         calculation, request, None, field, None)
+    ...     try:
+    ...         validator.validate(interims)
+    ...     except MultipleErrors as error:
+    ...         return [message for row, name, message in error.errors]
+    ...     return True
+
+    >>> interims = calc2.getInterimFields()
+    >>> validate_calculation(calc2, interims)
+    True
+
+    >>> validate_calculation(calc2, interims + [{"keyword": "x_C", "title": "Variable C"}])
+    ["Validation failed: 'x_C' is already a result variable of the service 'Sum', which uses this calculation"]
+
 
 Back references of calculations
 ...............................
