@@ -51,7 +51,7 @@ class CalculationEditForm {
     }
 
     updateTestParameters(newValue) {
-        const keywords = newValue.split(",").filter(k => k);
+        const keywords = (newValue || "").split(",").filter(k => k);
         const table = this.getTestParamTable();
         if (!table) return false;
         const visibleRows = this.getDataGridWidget().get_visible_rows(table);
