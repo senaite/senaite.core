@@ -449,11 +449,9 @@ class EditForm {
 
     // render status messages
     for (const record of messages) {
-      let name, error, rest;
+      let message, level, rest;
       ({message, level, ...rest} = record);
-      let level = level || "info";
-      let message = message || "";
-      this.add_statusmessage(message, level, rest);
+      this.add_statusmessage(message || "", level || "info", rest);
     }
 
     // render notification messages

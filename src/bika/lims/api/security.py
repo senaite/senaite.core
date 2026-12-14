@@ -229,7 +229,7 @@ def grant_local_roles_for(brain_or_object, roles, user=None):
         roles = [roles]
 
     obj.manage_addLocalRoles(user_id, roles)
-    return get_local_roles_for(brain_or_object)
+    return get_local_roles_for(brain_or_object, user=user_id)
 
 
 def revoke_local_roles_for(brain_or_object, roles, user=None):
@@ -244,7 +244,7 @@ def revoke_local_roles_for(brain_or_object, roles, user=None):
     user_id = get_user_id(user)
     obj = api.get_object(brain_or_object)
     valid_roles = get_valid_roles_for(obj)
-    to_grant = list(get_local_roles_for(obj))
+    to_grant = list(get_local_roles_for(obj, user=user_id))
 
     if isinstance(roles, six.string_types):
         roles = [roles]
@@ -260,7 +260,7 @@ def revoke_local_roles_for(brain_or_object, roles, user=None):
         obj.manage_setLocalRoles(user_id, to_grant)
     else:
         obj.manage_delLocalRoles([user_id])
-    return get_local_roles_for(brain_or_object)
+    return get_local_roles_for(brain_or_object, user=user_id)
 
 
 def get_valid_roles_for(brain_or_object):

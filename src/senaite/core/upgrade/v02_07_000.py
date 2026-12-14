@@ -467,6 +467,59 @@ def restore_missing_uid_catalog_records(tool):
         sum(restored.values()), dict(restored)))
     logger.info("Restoring missing uid_catalog records [DONE]")
 
+
+# Indexes the analyses are searched by: fields of their sample, whether
+# their result is out of range, and who submitted it (id, type)
+NEW_ANALYSIS_INDEXES = (
+    ("getSamplePointUID", "FieldIndex"),
+    ("getBatchUID", "FieldIndex"),
+    ("getDateSampled", "DateIndex"),
+    ("is_out_of_range", "BooleanIndex"),
+    ("getSubmittedBy", "FieldIndex"),
+)
+
+# Metadata of the result: as a number, at a detection limit, against the
+# range of its specification
+NEW_ANALYSIS_COLUMNS = (
+    "numeric_result",
+    "detection_limit",
+    "results_range",
+    "is_out_of_range",
+)
+
+
+@upgradestep(product, version)
+def index_analyses_by_sample_and_result(tool):
+    """Index the analyses by fields of their sample and of their result
+
+    Every analysis is loaded once and cataloged once, in the new indexes
+    and the new metadata columns only. Filling each index on its own would
+    load every analysis once per index.
+    """
+    catalog = api.get_tool(ANALYSIS_CATALOG)
+    for index, index_type in NEW_ANALYSIS_INDEXES:
+        add_catalog_index(catalog, index, "", index_type)
+    for column in NEW_ANALYSIS_COLUMNS:
+        add_catalog_column(catalog, column)
+
+    indexes = [index for index, index_type in NEW_ANALYSIS_INDEXES]
+    total = len(catalog)
+    logger.info("Indexing %s analyses by sample and result ..." % total)
+    for num, brain in enumerate(catalog.getAllBrains(), start=1):
+        obj = get_loaded_object(brain, unrestricted=True)
+        if obj is None:
+            # a stale entry, or an object that cannot be loaded
+            continue
+        catalog.catalog_object(obj, brain.getPath(), idxs=indexes,
+                               update_metadata=list(NEW_ANALYSIS_COLUMNS))
+        # Keep the memory of a large catalog in bounds
+        obj._p_deactivate()
+        if num % 1000 == 0:
+            logger.info("  ... indexed %s/%s analyses" % (num, total))
+            transaction.savepoint(optimistic=True)
+    logger.info("Indexing %s analyses by sample and result [DONE]" % total)
+
+
 @upgradestep(product, version)
 def remove_worksheet_template_columns(tool):
     """Drop the `getWorksheetTemplateUID` and `getWorksheetTemplateURL`
@@ -936,7 +989,7 @@ def remove_dashboard_registry_visibility(tool):
 
 @upgradestep(product, version)
 def import_controlpanel(tool):
-    """Import usersschema step from profiles
+    """Import controlpanel step from profiles
     """
     portal = tool.aq_inner.aq_parent
     setup = portal.portal_setup
@@ -1046,6 +1099,7 @@ def migrate_calculations_to_dx(tool):
         logger.warn("Cannot remove {}. Is not empty".format(origin))
 
     remove_calculations_from_repositorytool()
+    link_calculation_backrefs()
     strip_calc_interims_from_services(tool)
     logger.info("Convert Calculations to Dexterity [DONE]")
 
@@ -1147,15 +1201,6 @@ def migrate_calculation_to_dx(src, destination=None):
 
     # copy the UID
     migrator.copy_uid(src, target)
-
-    # create backrefs storage for newly created calculation and
-    # move there uids of AnalisysServiced dependendent on this calc
-    key = "CalculationDependentServices"
-    src_backreferences = get_backreferences(src, relationship=key)
-    target_storage = get_backref_storage(target)
-    target_backrefs = target_storage[key] = PersistentList()
-    for ref in src_backreferences:
-        target_backrefs.append(api.get_uid(ref))
 
     # NOTE: We need to create the correct snapshot versions based on the stored
     # versions of the repository tool
@@ -1284,11 +1329,37 @@ def _strip_calc_interims(service):
     ]
     if len(filtered) == len(service_interims):
         return
+    calc_interims = {i.get("keyword"): i for i in calc.getInterimFields()}
+    for interim in service_interims:
+        calc_interim = calc_interims.get(interim.get("keyword"))
+        if calc_interim:
+            log_interim_differences(service, interim, calc_interim)
     service.setInterimFields(filtered)
     logger.info(
         "Stripped {0} calc interim(s) from service '{1}'".format(
             len(service_interims) - len(filtered),
             api.get_title(service)))
+
+
+def log_interim_differences(service, interim, calc_interim):
+    """Log the keys in which the interim of the service differs from the
+    interim of the calculation
+    """
+    keys = get_interim_differences(interim, calc_interim)
+    if not keys:
+        return
+    logger.warning(
+        "Removed interim '{0}' of service '{1}' that differs from the "
+        "interim of its calculation in: {2}".format(
+            interim.get("keyword"), api.get_path(service), ", ".join(keys)))
+
+
+def get_interim_differences(interim, other):
+    """Returns the sorted keys whose values differ between both interims
+    """
+    keys = set(interim.keys()) | set(other.keys())
+    return sorted(key for key in keys
+                  if (interim.get(key) or "") != (other.get(key) or ""))
 
 
 def remove_calculations_from_repositorytool():
@@ -3908,3 +3979,84 @@ def rename_attachments_catalog(tool):
     portal.manage_delObjects([old_catalog_id])
     logger.info("Moved %s objects to '%s' and removed '%s'"
                 % (total, ATTACHMENTS_CATALOG, old_catalog_id))
+
+
+@upgradestep(product, version)
+def remove_calculation_interims_from_services(tool):
+    """Remove the result variables of the services that are variables of the
+    calculation of the service as well
+
+    The migration of the calculations removed them once, but the form of the
+    service accepted them again afterwards. The analysis takes the variables
+    of the calculation from the calculation itself, so they were ignored.
+    """
+    strip_calc_interims_from_services(tool)
+
+
+@upgradestep(product, version)
+def rebuild_calculation_backrefs(tool):
+    """Rebuild the back references between services and calculations
+
+    The migration of the calculations to Dexterity did not keep them: neither
+    the ones of the calculation to the services it is assigned to, nor the
+    ones of the services to the calculations that use them in their formula.
+    Without them, the services that depend on a service are not found.
+    """
+    link_calculation_backrefs()
+
+
+def link_calculation_backrefs():
+    """Link the back references between all services and calculations
+
+    The existing ones are dropped first, so that back references to objects
+    that do not exist anymore are removed as well.
+    """
+    logger.info("Linking back references of calculations ...")
+    services = map(api.get_object, api.search(
+        {"portal_type": "AnalysisService"}, SETUP_CATALOG))
+    calculations = map(api.get_object, api.search(
+        {"portal_type": "Calculation"}, SETUP_CATALOG))
+    for service in services:
+        get_backref_storage(service).pop(
+            "CalculationDependentServices", None)
+    for calculation in calculations:
+        get_at_backref_storage(calculation).pop(
+            "AnalysisServiceCalculation", None)
+    for service in services:
+        link_service_calculation_backref(service)
+    for calculation in calculations:
+        link_dependent_services_backrefs(calculation)
+    logger.info("Linking back references of calculations [DONE]")
+
+
+def link_service_calculation_backref(service):
+    """Link the back reference of the calculation to the service it is
+    assigned to (relationship `AnalysisServiceCalculation`)
+    """
+    calculation = service.getCalculation()
+    if not calculation:
+        return
+    field = service.getField("Calculation")
+    field.link_reference(calculation, service)
+
+
+def link_dependent_services_backrefs(calculation):
+    """Link the back references of the services the formula of the calculation
+    uses to the calculation (relationship `CalculationDependentServices`)
+    """
+    field = api.get_fields(calculation).get("dependent_services")
+    for service in calculation.getDependentServices():
+        field.link_backref(service, calculation)
+
+
+@upgradestep(product, version)
+def reindex_setup_searchable_text(tool):
+    """Reindex the searchable text of the setup items
+
+    The titles of the calculation, the department, the sample point and the
+    sample type an item references were not included, and the ones of
+    referenced Dexterity contents were indexed as their representation.
+    """
+    logger.info("Reindexing the searchable text of the setup items ...")
+    reindex_index(SETUP_CATALOG, "listing_searchable_text")
+    logger.info("Reindexing the searchable text of the setup items [DONE]")
