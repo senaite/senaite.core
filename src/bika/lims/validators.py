@@ -28,6 +28,7 @@ from bika.lims import bikaMessageFactory as _
 from bika.lims import logger
 from bika.lims.api import APIError
 from bika.lims.catalog import SETUP_CATALOG
+from bika.lims.interfaces import IAnalysisService
 from bika.lims.utils import to_utf8
 from Products.CMFCore.utils import getToolByName
 from Products.CMFPlone.utils import safe_unicode
@@ -359,6 +360,15 @@ class InterimFieldsValidator:
             instance.REQUEST[key] = to_utf8(translate(msg))
             return instance.REQUEST[key]
 
+        # result variables of a service must not be variables of its
+        # calculation: the analysis takes them from the calculation
+        if IAnalysisService.providedBy(instance):
+            message = self.check_calculation_interims(
+                instance, form, interim_fields)
+            if message:
+                instance.REQUEST[key] = to_utf8(translate(message))
+                return instance.REQUEST[key]
+
         # check all keywords against all AnalysisService keywords for dups
         services = bsc(portal_type='AnalysisService', getKeyword=value)
         if services:
@@ -422,6 +432,31 @@ class InterimFieldsValidator:
 
         instance.REQUEST[key] = True
         return True
+
+    def check_calculation_interims(self, instance, form, interim_fields):
+        """Returns an error message if any of the interim fields of the
+        service is a variable of the calculation submitted with the form
+        """
+        # import here: senaite.core.api.analysisservice imports the fields
+        # of bika.lims, that are not loaded yet when this module is
+        from senaite.core.api.analysisservice import check_interim
+        calculation = self.get_submitted_calculation(instance, form)
+        for interim in interim_fields:
+            message = check_interim(interim, calculation)
+            if message:
+                return message
+        return None
+
+    def get_submitted_calculation(self, instance, form):
+        """Returns the UID of the calculation submitted with the form, or the
+        one of the instance if the form does not submit any
+        """
+        if "Calculation" not in form:
+            return instance.getRawCalculation()
+        calculation = form.get("Calculation")
+        if isinstance(calculation, (list, tuple)):
+            calculation = calculation[0] if calculation else None
+        return calculation or None
 
     def validate_choices(self, interim):
         """Checks whether the choices are valid for the given interim

@@ -24,6 +24,7 @@ from bika.lims import api
 from bika.lims import bikaMessageFactory as _
 from bika.lims.utils import get_link_for
 from senaite.app.listing.view import ListingView
+from senaite.core.api.analysisservice import get_services_for_calculation
 from senaite.core.catalog import SETUP_CATALOG
 from senaite.core.i18n import translate
 from senaite.core.permissions import AddCalculation
@@ -85,6 +86,14 @@ class CalculationsView(ListingView):
                 ),
                 "toggle": True,
             }),
+            ("Services", {
+                "title": _(
+                    u"listing_calculation_services",
+                    default=u"Services",
+                ),
+                "toggle": True,
+                "sortable": False,
+            }),
         ))
 
         self.review_states = [
@@ -124,4 +133,21 @@ class CalculationsView(ListingView):
             "Formula": obj.getFormula(),
         })
         item["replace"]["Title"] = get_link_for(obj)
+
+        # services the calculation is assigned to, the inactive ones in grey
+        services = get_services_for_calculation(obj)
+        item["Services"] = ", ".join(map(api.get_title, services))
+        item["replace"]["Services"] = ", ".join(
+            map(self.get_service_link, services))
         return item
+
+    def get_service_link(self, service):
+        """Returns the link to the service, greyed out and labeled if inactive
+        """
+        if api.is_active(service):
+            return get_link_for(service)
+        inactive = translate(_(u"Inactive"), to_utf8=False)
+        link = get_link_for(service, css_class="text-secondary")
+        label = u'<span class="badge badge-secondary">{}</span>'.format(
+            inactive)
+        return u"{} {}".format(link, label)
