@@ -44,6 +44,7 @@ INDEXES = BASE_INDEXES + [
     ("getDueDate", "", "DateIndex"),
     ("getPrinted", "", "FieldIndex"),
     ("getPrioritySortkey", "", "FieldIndex"),
+    ("getProgress", "", "FieldIndex"),
     ("getReceivedBy", "", "FieldIndex"),
     ("getSamplePointUID", "", "FieldIndex"),
     ("getSampleTypeUID", "", "FieldIndex"),
