@@ -4,6 +4,7 @@ Changelog
 2.7.0 (unreleased)
 ------------------
 
+- #3118 Count the automatic log-off from the last activity, not from login
 - #3113 List sample partitions always under their primary sample
 - #3117 Fix the default results range of an analysis never found on its sample
 - #3112 Commit each upgrade step and stop at the first failing one
