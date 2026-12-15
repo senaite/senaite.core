@@ -7,5 +7,6 @@
   <include package=".archetypes" />
   <include package=".cmfcore" />
   <include package=".dexterity" />
+  <include package=".session" />
 
 </configure>

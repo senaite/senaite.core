@@ -109,8 +109,8 @@ Auto Log Off:
     True
 
 The value is stored as the plone.session cookie ``timeout`` (in seconds), and
-the plugin's ``refresh_interval`` is kept strictly below it, so an active
-user's cookie is refreshed by the beacon before it can expire:
+the plugin's ``refresh_interval`` is kept strictly below it, so the cookie of
+an active user is renewed before it can expire. See ``AutoLogOff.rst``:
 
     >>> session = portal.acl_users.session
     >>> session.timeout

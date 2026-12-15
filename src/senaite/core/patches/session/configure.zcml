@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<configure
+    xmlns="http://namespaces.zope.org/zope"
+    xmlns:monkey="http://namespaces.plone.org/monkey"
+    i18n_domain="senaite.core">
+
+  <!-- Patch `plone.session.plugins.session.SessionPlugin.authenticateCredentials` -->
+  <monkey:patch
+      description="Renew the session ticket of an active user, so the automatic log-off counts idle time and not the time since login"
+      class="plone.session.plugins.session.SessionPlugin"
+      original="authenticateCredentials"
+      replacement=".plugin.authenticateCredentials"
+      />
+
+</configure>
