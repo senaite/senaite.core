@@ -4,6 +4,7 @@ Changelog
 2.7.0 (unreleased)
 ------------------
 
+- #3117 Fix the default results range of an analysis never found on its sample
 - #3112 Commit each upgrade step and stop at the first failing one
 - #3116 Reject variables of a calculation that its services have as result variables
 - #3115 Reindex the duplicates of the analyses of a sample along with them
