@@ -223,3 +223,25 @@ The other filters are not affected:
     >>> view = SamplesView(portal, request)
     >>> visible_ids([part2])
     ['water-0001']
+
+
+Expanding a sample keeps its partitions
+.......................................
+
+The rows of an expanded sample are queried by the UIDs of its partitions,
+see `get_children` of the listing. The replacement must not run for that
+query: every partition would come back as the primary itself, and the
+listing would nest the expanded sample under itself.
+
+    >>> request.form[state_key] = "default"
+    >>> view = SamplesView(portal, request)
+    >>> view.contentFilter = {
+    ...     "UID": [api.get_uid(part1), api.get_uid(part2)]}
+    >>> sorted([api.get_id(brain) for brain in view.search()])
+    ['water-0001-P01', 'water-0001-P02']
+
+Without that query the primary takes their place, as before:
+
+    >>> view = SamplesView(portal, request)
+    >>> visible_ids([part1, part2])
+    ['water-0001']

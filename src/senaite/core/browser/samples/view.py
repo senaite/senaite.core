@@ -112,6 +112,13 @@ class SamplesView(ListingView):
         # Per-request cache for SampleType brain lookups; shared
         # across all folderitem calls within a single render.
         self._hazard_cache = {}
+        # Cache of sample brains by UID for one run of
+        # `hide_nested_partitions`, filled in batches by
+        # `fetch_sample_brains`. A UID the current user cannot see is
+        # cached as None, so it is not queried again. It is not kept
+        # beyond the run: a brain of this result must not be reused after
+        # the state of its sample changed.
+        self._sample_brains = {}
 
         self.title = self.context.translate(_("Samples"))
         self.description = ""
@@ -546,12 +553,19 @@ class SamplesView(ListingView):
         if self.flat_listing:
             # Flat pool: show every matching sample on its own, no nesting
             return brains
+        if "UID" in self.contentFilter:
+            # The rows of an expanded sample are queried by the UIDs of its
+            # partitions. Replacing them by their primary would return the
+            # expanded sample as its own child.
+            return brains
         return self.hide_nested_partitions(brains)
 
     def hide_nested_partitions(self, brains):
         """Replace every partition by its root sample, keeping the order of
         the result and listing each root sample once
         """
+        self._sample_brains = {}
+        self.fetch_ancestors(brains)
         roots = []
         listed_uids = set()
         for brain in brains:
@@ -562,11 +576,57 @@ class SamplesView(ListingView):
             listed_uids.add(uid)
             roots.append(root)
         if self.review_state.get("finished_only"):
+            self.fetch_descendants(roots)
             roots = filter(self.is_finished, roots)
             listed_uids = set(map(api.get_uid, roots))
         # folderitem nests a partition only under a listed root sample
         self._listed_uids = listed_uids
         return roots
+
+    def fetch_ancestors(self, brains):
+        """Cache the brains of the primary samples of these samples
+
+        One query per level of nesting instead of one per sample.
+        """
+        uids = [brain.getRawParentAnalysisRequest for brain in brains]
+        while True:
+            parents = self.fetch_sample_brains(uids)
+            if not parents:
+                return
+            uids = [brain.getRawParentAnalysisRequest for brain in parents]
+
+    def fetch_descendants(self, brains):
+        """Cache the brains of the partitions of these samples, and of the
+        partitions of those, one query per level of nesting
+        """
+        uids = []
+        for brain in brains:
+            uids.extend(brain.getDescendantsUIDs or [])
+        while True:
+            partitions = self.fetch_sample_brains(uids)
+            if not partitions:
+                return
+            uids = []
+            for brain in partitions:
+                uids.extend(brain.getDescendantsUIDs or [])
+
+    def fetch_sample_brains(self, uids):
+        """Look the samples with these UIDs up in a single query and cache
+        them, including the ones the current user cannot see
+
+        :returns: the brains that were not cached yet
+        """
+        missing = set(uid for uid in uids
+                      if uid and uid not in self._sample_brains)
+        if not missing:
+            return []
+        found = api.search({"UID": list(missing)}, SAMPLE_CATALOG)
+        for brain in found:
+            self._sample_brains[api.get_uid(brain)] = brain
+        for uid in missing:
+            # a sample out of reach is cached as None, not queried again
+            self._sample_brains.setdefault(uid, None)
+        return found
 
     def is_finished(self, brain):
         """Checks if the sample and all its partitions are in a finished
@@ -575,9 +635,7 @@ class SamplesView(ListingView):
         if brain.review_state not in FINISHED_STATES:
             return False
         uids = brain.getDescendantsUIDs or []
-        if not uids:
-            return True
-        partitions = api.search({"UID": uids}, SAMPLE_CATALOG)
+        partitions = filter(None, map(self.get_sample_brain, uids))
         return all(map(self.is_finished, partitions))
 
     def get_root_brain(self, brain):
@@ -592,13 +650,13 @@ class SamplesView(ListingView):
             return brain
         return self.get_root_brain(parent)
 
-    @view.memoize
     def get_sample_brain(self, uid):
         """Return the catalog brain of the sample with the given UID, or None
         when the current user cannot see it
         """
-        brains = api.search({"UID": uid}, SAMPLE_CATALOG)
-        return brains[0] if brains else None
+        if uid not in self._sample_brains:
+            self.fetch_sample_brains([uid])
+        return self._sample_brains.get(uid)
 
     @view.memoize
     def get_current_column_filters(self):
