@@ -318,3 +318,32 @@ And Results Range from both Sample and partition are kept untouched:
 
     >>> partition.getResultsRange() == specification.getResultsRange()
     True
+
+
+Default Results Range of an analysis
+....................................
+
+An analysis that has no results range of its own falls back to the range its
+sample holds for the service. This is what `DefaultResultsRangeProvider` is
+for, the backwards-compatibility with samples from before `#1506`:
+
+    >>> from bika.lims.browser.fields.resultrangefield import DefaultResultsRangeProvider
+
+    >>> sample = new_sample([Au], specification=specification)
+    >>> au = get_analysis_from(sample, Au)
+    >>> default_rr = DefaultResultsRangeProvider(au)()
+
+The provider finds the range the sample holds, by the keyword of the analysis:
+
+    >>> bool(default_rr)
+    True
+
+    >>> default_rr == get_results_range_from(sample, Au)
+    True
+
+An analysis of a service the sample has no range for gets an empty one:
+
+    >>> sample = new_sample([Zn])
+    >>> zn = get_analysis_from(sample, Zn)
+    >>> DefaultResultsRangeProvider(zn)()
+    {}
