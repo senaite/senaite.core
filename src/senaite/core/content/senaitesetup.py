@@ -1725,13 +1725,11 @@ class Setup(Container):
         """Set session lifetime in minutes
 
         Writes the plone.session cookie `timeout` (in seconds) and keeps the
-        plugin's `refresh_interval` strictly below `timeout`, so that an
-        *active* user's session cookie is renewed by the refresh beacon before
-        it expires. plone.session does not refresh the ticket on regular
-        requests, so it treats `timeout` as an absolute lifetime from login;
-        without this a short auto log-off would log out users while they are
-        actively working, not only when idle. A value of 0 disables auto
-        log-off (the cookie never expires).
+        plugin's `refresh_interval` strictly below `timeout`, so the cookie of
+        an *active* user is renewed before it expires and the setting counts
+        the time the user stays idle. See
+        `senaite.core.patches.session`. A value of 0 disables auto log-off
+        (the cookie never expires).
         """
         value = api.to_int(value, default=0)
         if value < 0:

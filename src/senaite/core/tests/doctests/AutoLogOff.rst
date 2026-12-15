@@ -164,3 +164,30 @@ so there is nothing to keep alive:
 
     >>> get_renewed_ticket() is None
     True
+
+
+The setting reaches the plugin when the form writes the field
+.............................................................
+
+The edit form of the setup stores the value of the schema field straight into
+the object, without going through the ``setAutoLogOff`` mutator, so writing
+the field leaves the plugin untouched:
+
+    >>> from zope.lifecycleevent import modified
+    >>> senaite_setup.auto_log_off = 5
+    >>> session.timeout
+    0
+
+The plugin hears about it when the setup is modified, which is what the edit
+form does once it has stored the value:
+
+    >>> modified(senaite_setup)
+    >>> session.timeout
+    300
+
+    >>> 0 < session.refresh_interval < session.timeout
+    True
+
+Without this, the automatic log-off would do nothing at all: the value shown
+in the setup view and the lifetime of the cookie would have nothing to do
+with each other.
