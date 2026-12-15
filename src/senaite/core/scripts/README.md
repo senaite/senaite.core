@@ -96,8 +96,10 @@ select <profile_id>  Choose the profile to work on, e.g.
 list [all]           List pending steps. 'all' also shows applied (old)
                      steps. '[ ]' marks pending, '[x]' marks applied.
 run <spec>           Run selected step(s) in order. <spec> is 1-based:
-                     run 2   run 2-5   run 1,3,5
+                     run 2   run 2-5   run 1,3,5   run all
 all                  Run every pending step for the profile in order.
+autocommit [on|off]  Commit after every successful step and stop at the
+                     first failing one.
 debug <n>            Run a single step under pdb/pdbpp, stopping at the
                      first line of the step handler.
 version [<v>]        Show or set the profile's last applied version.
@@ -211,6 +213,27 @@ bin/senaite-upgrade --profile my.lims:default --run 1-3 --commit
 
 Without `--commit`, a `--run` invocation leaves the transaction
 uncommitted and reminds you to re-run with `--commit` to persist it.
+
+### Long upgrades
+
+A long upgrade, e.g. from 2.5 with more than a hundred steps, should not
+run in one transaction: it grows in memory, and a crash after hours loses
+everything. `--commit-each` commits every successful step and stops at the
+first failing one:
+
+```bash
+bin/senaite-upgrade --profile senaite.core:default --run all --commit-each
+```
+
+The failing step is rolled back, so the profile stays at the last step
+that succeeded. Inspect it with `debug <n>` in the console, fix the cause
+and run the same command again: it continues with the failing step. At the
+end the run lists how many steps succeeded, the total time and the slowest
+steps. In the console `autocommit on` does the same for `run` and `all`.
+
+Questions are answered with their default when there is no terminal (e.g.
+under `nohup`), so the run never waits for input. Run it in `screen`,
+`tmux` or `byobu` to be able to enter the post mortem debugger.
 
 ## senaite-catalog
 
