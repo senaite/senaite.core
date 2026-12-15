@@ -18,12 +18,14 @@
 # Copyright 2018-2025 by it's authors.
 # Some rights reserved, see README and LICENSE.
 
+import transaction
 from senaite.core.scripts import parser
 from senaite.core.scripts._console import ask
 from senaite.core.scripts._console import BaseConsole
 from senaite.core.scripts._console import bootstrap
 from senaite.core.scripts._console import finish_noninteractive
 from senaite.core.scripts._console import get_debugger
+from ZODB.POSException import ConflictError
 
 __doc__ = """Run SENAITE profile upgrade steps interactively and one by one.
 
@@ -42,9 +44,16 @@ parser.add_argument("--all", dest="show_old", action="store_true",
                     help="With --list, include already applied steps")
 parser.add_argument("--run", dest="do_run", default=None, type=str,
                     help="Run step(s) by index/range (e.g. 1, 2-4, 1,3) "
-                         "then exit")
+                         "or 'all' pending steps, then exit")
 parser.add_argument("--commit", dest="do_commit", action="store_true",
                     help="Commit the transaction after a non-interactive run")
+parser.add_argument("--commit-each", dest="commit_each",
+                    action="store_true",
+                    help="With --run, commit after every successful step "
+                         "and stop at the first failing one")
+
+# Number of the slowest steps listed in the summary of a run
+SLOWEST_STEPS = 5
 
 INTRO = """
 SENAITE interactive upgrade console
@@ -92,6 +101,20 @@ def format_step(index, info, pending):
         info["title"], step.id)
 
 
+def describe_step(info):
+    """Render the one line description of a step for reports
+    """
+    return "%s -> %s  %s" % (info["ssource"], info["sdest"], info["title"])
+
+
+def format_duration(seconds):
+    """Render a duration in seconds as h:mm:ss
+    """
+    minutes, secs = divmod(int(round(seconds)), 60)
+    hours, minutes = divmod(minutes, 60)
+    return "%d:%02d:%02d" % (hours, minutes, secs)
+
+
 def parse_indices(spec, count):
     """Parse an index spec like '2', '2-4' or '1,3,5' into 0-based indices
     within [0, count). Raises ValueError on a bad or out of range token.
@@ -124,12 +147,16 @@ class UpgradeConsole(BaseConsole):
         self.profile_id = None
         self.listing = []
         self.setup = site.portal_setup
+        self.autocommit = False
         BaseConsole.__init__(self, app, site, verbose=verbose)
 
     # -- hooks -----------------------------------------------------------
 
     def context_label(self):
-        return self.profile_id or "no profile"
+        label = self.profile_id or "no profile"
+        if self.autocommit:
+            return "%s autocommit" % label
+        return label
 
     def on_site_changed(self):
         self.setup = self.site.portal_setup
@@ -140,7 +167,7 @@ class UpgradeConsole(BaseConsole):
         if not self.profile_id:
             return None
         return ("profile '%s'" % self.profile_id,
-                ["list", "run", "all", "debug", "version"])
+                ["list", "run", "all", "autocommit", "debug", "version"])
 
     # -- helpers ---------------------------------------------------------
 
@@ -172,8 +199,11 @@ class UpgradeConsole(BaseConsole):
             print(format_step(index, info, is_pending))
 
     def _selected_infos(self, arg):
-        """Resolve an index spec argument against the current listing
+        """Resolve an index spec argument against the current listing.
+        'all' selects every pending step.
         """
+        if arg == "all":
+            return self._refresh_listing(show_old=False) or None
         if not self.listing:
             self._refresh_listing(show_old=False)
         if not self.listing:
@@ -201,16 +231,48 @@ class UpgradeConsole(BaseConsole):
               % (self.profile_id, version_string(dest)))
 
     def _run_infos(self, infos):
+        results = []
         for info in infos:
-            desc = "%s -> %s  %s" % (info["ssource"], info["sdest"],
-                                     info["title"])
-            result = self._execute(
-                desc, lambda i=info: i["step"].doStep(self.setup))
+            result = self._run_info(info)
+            results.append(result)
             if result["ok"]:
-                self._set_version(info)
                 continue
+            if self.autocommit:
+                print("     stopped: the steps before were committed, "
+                      "run again to continue from this step")
+                break
             if not ask("Continue with the remaining steps?", default="n"):
                 break
+        print_summary(results, len(infos))
+
+    def _run_info(self, info):
+        """Run one step, set the profile version and, with autocommit,
+        commit it. Returns the result of the run.
+        """
+        result = self._execute(
+            describe_step(info), lambda: info["step"].doStep(self.setup))
+        if not result["ok"]:
+            return result
+        self._set_version(info)
+        if self.autocommit:
+            result["ok"] = self._commit_step()
+        return result
+
+    def _commit_step(self):
+        """Commit the step just run. A conflict with another client aborts
+        the step, so it stays pending and runs again next time.
+        """
+        try:
+            transaction.commit()
+        except ConflictError as exc:
+            transaction.abort()
+            print("     commit failed, step rolled back: %s" % exc)
+            return False
+        finally:
+            self.dirty = False
+            self._update_prompt()
+        print("     committed")
+        return True
 
     # -- profile commands ------------------------------------------------
 
@@ -270,9 +332,11 @@ class UpgradeConsole(BaseConsole):
 
     def do_run(self, arg):
         """run <spec> -- run selected step(s) from the current list.
-        <spec> is 1-based: 'run 2', 'run 2-5', 'run 1,3,5'. Steps run in
-        order; each is timed and its logs captured. A failing step is
-        rolled back to a savepoint and you are offered a post mortem.
+        <spec> is 1-based: 'run 2', 'run 2-5', 'run 1,3,5', or 'run all'
+        for every pending step. Steps run in order; each is timed and its
+        logs captured. A failing step is rolled back to a savepoint and you
+        are offered a post mortem. With 'autocommit on' every successful
+        step is committed and the run stops at the first failing one.
         To re-run an applied step, do 'list all' first, then 'run <n>'.
         """
         if not self._require_profile():
@@ -296,6 +360,22 @@ class UpgradeConsole(BaseConsole):
               % (len(infos), self.profile_id))
         if ask("Proceed?", default="y"):
             self._run_infos(list(infos))
+
+    def do_autocommit(self, arg):
+        """autocommit [on|off] -- commit after every successful step and
+        stop at the first failing one. Without an argument shows the mode.
+        """
+        mode = arg.strip().lower()
+        if mode not in ("", "on", "off"):
+            print("Usage: autocommit [on|off]")
+            return
+        if mode == "on" and self.dirty:
+            print("Commit or abort the pending changes first.")
+            return
+        if mode:
+            self.autocommit = mode == "on"
+        print("autocommit is %s" % ("on" if self.autocommit else "off"))
+        self._update_prompt()
 
     def do_debug(self, arg):
         """debug <n> -- run a single step under pdb/pdbpp. The debugger
@@ -339,6 +419,25 @@ class UpgradeConsole(BaseConsole):
         self._update_prompt()
 
 
+def print_summary(results, planned):
+    """Print the outcome of a run of several steps: how many ran, the total
+    time and the slowest steps
+    """
+    if planned < 2:
+        return
+    succeeded = [result for result in results if result["ok"]]
+    total = sum(result["seconds"] for result in results)
+    print("")
+    print("%d of %d step(s) succeeded in %s"
+          % (len(succeeded), planned, format_duration(total)))
+    slowest = sorted(results, key=lambda result: result["seconds"],
+                     reverse=True)[:SLOWEST_STEPS]
+    print("Slowest steps:")
+    for result in slowest:
+        print("  %s  %s" % (format_duration(result["seconds"]),
+                            result["desc"]))
+
+
 def run_noninteractive(console, args):
     """Handle --list / --run one-shot invocations, then optionally commit
     """
@@ -350,6 +449,7 @@ def run_noninteractive(console, args):
         console.do_list("all" if args.show_old else "")
         return
     if args.do_run:
+        console.autocommit = args.commit_each
         console.do_run(args.do_run)
         finish_noninteractive(console, args.do_commit)
 

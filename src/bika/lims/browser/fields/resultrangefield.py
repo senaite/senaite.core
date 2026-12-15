@@ -20,6 +20,7 @@
 
 from operator import itemgetter
 
+from bika.lims import api
 from bika.lims import logger
 from bika.lims import bikaMessageFactory as _
 from bika.lims.interfaces.analysis import IRequestAnalysis
@@ -27,6 +28,10 @@ from Products.Archetypes.interfaces import IFieldDefaultProvider
 from Products.Archetypes.Registry import registerField
 from senaite.core.browser.fields.record import RecordField
 from zope.interface import implements
+
+# The field of the sample that holds the results ranges of its
+# analyses
+RESULTS_RANGE_FIELD = "ResultsRange"
 
 # A tuple of (subfield_id, subfield_label,)
 SUB_FIELDS = (
@@ -97,22 +102,32 @@ class DefaultResultsRangeProvider(object):
         # Get the AnalysisRequest to look at
         analysis = self.context
         sample = analysis.getRequest()
+        if not sample:
+            return {}
 
-        # Search by keyword
-        # or service uid for backwards compatibility
-        search_by = analysis.getKeyword() or analysis.getServiceUID()
+        # Search by keyword, and by service uid when the sample stores
+        # its ranges without the keyword, as the older ones do
+        for search_by in [analysis.getKeyword(), analysis.getServiceUID()]:
+            results_range = self.get_results_range_by(sample, search_by)
+            if results_range:
+                return results_range
+
+        return {}
+
+    def get_results_range_by(self, sample, search_by):
+        """Returns the results range the sample holds for a service
+
+        :param sample: the sample to look at
+        :param search_by: keyword or uid of the service
+        :returns: the results range, empty when the sample has none
+        """
         if not search_by:
             return {}
 
-        return self.get_results_range_by(sample, search_by)
+        field = sample.getField(RESULTS_RANGE_FIELD)
+        if field is None:
+            logger.error("Sample '{}' has no field '{}'".format(
+                api.get_id(sample), RESULTS_RANGE_FIELD))
+            return {}
 
-    def get_results_range_by(self, sample, search_by):
-        rr = {}
-        try:
-            field = sample.getField("ResultRange", {})
-            rr = field.get(sample, search_by=search_by)
-        except AttributeError as e:
-            logger.error("Failed to get results range for sample "
-                         "'{}' by '{}': "
-                         "{}".format(sample.getId(), search_by, str(e)))
-        return rr
+        return field.get(sample, search_by=search_by) or {}

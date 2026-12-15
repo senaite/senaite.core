@@ -244,6 +244,34 @@ def get_services_for_calculation(calculation):
     return sorted(filter(None, services), key=api.get_title)
 
 
+def check_calculation_interim(interim, calculation):
+    """Checks if the interim field of a calculation is not a result variable
+    of a service the calculation is assigned to already. Returns an error
+    message if it is, None otherwise
+
+    This is the other side of `check_interim`: the analysis takes the
+    variables of the calculation from the calculation itself, so the result
+    variable of the service with the same keyword would be ignored.
+
+    :param interim: interim field of the calculation, a dict with a `keyword`
+    :param calculation: Calculation object, brain or UID
+    """
+    keyword = interim.get("keyword")
+    for service in get_services_for_calculation(calculation):
+        keywords = [field.get("keyword") for field in
+                    service.getInterimFields()]
+        if keyword not in keywords:
+            continue
+        return _(
+            "Validation failed: '${keyword}' is already a result variable "
+            "of the service '${service}', which uses this calculation",
+            mapping={
+                "keyword": api.safe_unicode(keyword),
+                "service": api.safe_unicode(api.get_title(service)),
+            })
+    return None
+
+
 def get_by_keyword(keyword, full_objects=False):
     """Returns an Analysis Service object for the given keyword, if any
     """

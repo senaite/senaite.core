@@ -42,8 +42,10 @@ ENV_SUBSTITUTION_RE = re.compile(r"\$\(([a-zA-Z_][a-zA-Z0-9_]*)\)")
 # Shared argument parser. Each console module imports it and adds its own
 # arguments at import time, so this assumes exactly ONE console module is
 # imported per entry-point process (which is how the console_scripts run).
+# Tests import several of them into one process; an option defined twice
+# (e.g. --commit) then replaces the earlier one instead of failing.
 parser = argparse.ArgumentParser(
-    description="Run a SENAITE script")
+    description="Run a SENAITE script", conflict_handler="resolve")
 parser.add_argument("-s", "--site-id", dest="site_id", default=None,
                     help="ID of the SENAITE instance")
 parser.add_argument("-c", "--config", dest="zope_conf",
