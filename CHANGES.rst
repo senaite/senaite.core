@@ -4,6 +4,7 @@ Changelog
 2.7.0 (unreleased)
 ------------------
 
+- #3112 Commit each upgrade step and stop at the first failing one
 - #3116 Reject variables of a calculation that its services have as result variables
 - #3115 Reindex the duplicates of the analyses of a sample along with them
 - #3111 Fix the setup items not found by the title of their calculation, department, sample point or sample type
