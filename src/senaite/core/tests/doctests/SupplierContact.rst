@@ -82,8 +82,9 @@ listing of the supplier:
     >>> [api.get_object(brain) for brain in results] == [contact]
     True
 
-    >>> catalog.getIndexDataForUID(api.get_path(contact))["sortable_title"]
-    'jane doe'
+    >>> print(catalog.getIndexDataForUID(
+    ...     api.get_path(contact))["sortable_title"])
+    jane doe
 
 
 The fields of Person are available

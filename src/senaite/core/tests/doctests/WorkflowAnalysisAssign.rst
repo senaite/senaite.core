@@ -265,7 +265,7 @@ to a worksheet already:
     >>> def get_assigned_state(sample):
     ...     query = {"UID": api.get_uid(sample)}
     ...     brain = api.search(query, SAMPLE_CATALOG)[0]
-    ...     return brain.assigned_state
+    ...     return str(brain.assigned_state)
 
     >>> get_assigned_state(sample)
     'unassigned'

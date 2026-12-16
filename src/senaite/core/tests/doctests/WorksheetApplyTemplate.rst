@@ -998,5 +998,5 @@ Both the index and the metadata of the worksheet are up-to-date:
     0
 
     >>> brain = get_brain(worksheet)
-    >>> brain.getWorksheetTemplateTitle
+    >>> str(brain.getWorksheetTemplateTitle)
     ''
