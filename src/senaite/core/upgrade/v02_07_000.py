@@ -3057,20 +3057,16 @@ def setup_sample_labels(tool):
 
 @upgradestep(product, version)
 def reindex_client_title(tool):
-    """Rewrite the keys of getClientTitle in the sample catalog as unicode
+    """Does nothing, `index_text_as_unicode` rewrites getClientTitle
 
-    getClientTitle is normalized to unicode by an indexer adapter so that
-    the FieldIndex can be queried with a non-ASCII client name without
-    raising a UnicodeDecodeError on Python 2.
-
-    The samples are in the index already, only the type of their keys is
-    the old one, so the keys are rewritten in place. Loading every sample
-    to arrive at the very same keys is not worth it.
+    This step used to clear the index and reindex every sample so that the
+    keys of getClientTitle became unicode. `index_text_as_unicode`
+    (2777 -> 2778) does that for every index that needs it, and without
+    loading an object, so by the time an upgrade is through there is
+    nothing left here to do. The step stays for the chain of versions.
     """
-    logger.info("Rewriting the keys of getClientTitle ...")
-    keys = convert_index_keys_to_unicode(SAMPLE_CATALOG, "getClientTitle")
-    logger.info(
-        "Rewriting the keys of getClientTitle: %s keys [DONE]" % keys)
+    logger.info("Reindexing getClientTitle: nothing to do, the keys are "
+                "rewritten by the upgrade step to 2778")
 
 
 @upgradestep(product, version)
