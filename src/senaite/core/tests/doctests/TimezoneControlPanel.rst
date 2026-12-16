@@ -59,13 +59,28 @@ are not used:
     ...     for a in controlpanel.enumConfiglets(group="plone-general")]
     False
 
-It tells the timezone of the server, which is used as long as no timezone is
-selected, and offers the known timezones:
+It tells the timezone of the server, which the laboratory follows as long as
+no timezone is selected:
 
     >>> view = api.get_view("timezone-controlpanel", context=portal)
     >>> html = view()
 
-    >>> "The timezone of the server is %s" % dtime.get_os_timezone() in html
+    >>> view.get_server_timezone() == dtime.get_os_timezone()
+    True
+
+    >>> view.get_laboratory_timezone() == dtime.get_os_timezone()
+    True
+
+    >>> view.is_server_timezone_used()
+    True
+
+    >>> "follows the server" in html
+    True
+
+It tells what to consider for a laboratory that holds data already and offers
+the known timezones:
+
+    >>> "Laboratories that hold data already" in html
     True
 
     >>> "Asia/Kolkata" in html
@@ -90,6 +105,18 @@ The form reads and writes the record `senaite.timezone`:
 
     >>> dtime.get_default_timezone()
     'Europe/Berlin'
+
+The control panel tells the timezone in use:
+
+    >>> view = api.get_view("timezone-controlpanel", context=portal)
+    >>> view.get_laboratory_timezone()
+    'Europe/Berlin'
+
+    >>> view.is_server_timezone_used()
+    False
+
+    >>> "follows the server" in view()
+    False
 
 
 Warning in the site setup

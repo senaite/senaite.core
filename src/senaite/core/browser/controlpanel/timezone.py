@@ -22,6 +22,7 @@ from bika.lims import senaiteMessageFactory as _
 from plone.app.registry.browser.controlpanel import ControlPanelFormWrapper
 from plone.app.registry.browser.controlpanel import RegistryEditForm
 from plone.z3cform import layout
+from Products.Five.browser.pagetemplatefile import ViewPageTemplateFile
 from senaite.core.api import dtime
 from senaite.core.registry.schema import ITimezoneRegistry
 
@@ -33,19 +34,28 @@ class TimezoneControlPanelForm(RegistryEditForm):
     schema_prefix = "senaite"
     label = _("label_timezone_controlpanel", default=u"Timezone")
 
-    @property
-    def description(self):
-        return _(
-            "description_timezone_controlpanel",
-            default=u"The timezone of the server is ${timezone}. It is "
-                    u"used as long as no timezone is selected here. "
-                    u"Dates without a time are kept at midnight of the "
-                    u"timezone in use. For a laboratory that holds data "
-                    u"already, select the timezone it worked in so far. "
-                    u"With another timezone, these dates can be displayed "
-                    u"one day off.",
-            mapping={"timezone": dtime.get_os_timezone()})
+
+class TimezoneControlPanelFormWrapper(ControlPanelFormWrapper):
+    """Layout of the control panel, with the timezones in use and the notes
+    for a laboratory that holds data already
+    """
+    index = ViewPageTemplateFile("templates/timezone.pt")
+
+    def get_server_timezone(self):
+        """Returns the timezone of the server
+        """
+        return dtime.get_os_timezone()
+
+    def get_laboratory_timezone(self):
+        """Returns the timezone in use for the laboratory
+        """
+        return dtime.get_default_timezone()
+
+    def is_server_timezone_used(self):
+        """Checks if the laboratory follows the timezone of the server
+        """
+        return dtime.get_registry_timezone() is None
 
 
 TimezoneControlPanelView = layout.wrap_form(
-    TimezoneControlPanelForm, ControlPanelFormWrapper)
+    TimezoneControlPanelForm, TimezoneControlPanelFormWrapper)

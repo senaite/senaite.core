@@ -505,10 +505,8 @@ class ITimezoneRegistry(Interface):
         ),
         description=_(
             u"description_registry_timezone",
-            default=u"The timezone of the laboratory. Dates and times are "
-                    u"read and displayed in this timezone. If no timezone "
-                    u"is selected, the timezone of the server is used, "
-                    u"which is the TZ variable of its environment"
+            default=u"If no timezone is selected, the timezone of the "
+                    u"server is used"
         ),
         vocabulary="plone.app.vocabularies.Timezones",
         required=False,
