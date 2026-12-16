@@ -68,16 +68,15 @@
         <strong i18n:translate="">
           Warning
         </strong>
-        <span tal:omit-tag="" i18n:translate="text_no_timezone_configured">
-
-          You have not set the portal timezone. Date/Time handling will not
-          work properly for timezone aware date/time values.
+        <span tal:omit-tag="" i18n:translate="text_no_laboratory_timezone">
+          No timezone is set for the laboratory. Dates and times follow the
+          timezone of the server and change with its environment.
           Go to the
-          <tal:link i18n:name="label_mail_event_settings_link">
+          <tal:link i18n:name="label_timezone_control_panel_link">
             <a href=""
-               i18n:translate="text_no_timezone_configured_control_panel_link"
-               tal:attributes="href string:${portal_url}/@@dateandtime-controlpanel"
-            >Date and Time Settings control panel</a>
+               i18n:translate="text_no_laboratory_timezone_control_panel_link"
+               tal:attributes="href string:${portal_url}/@@timezone-controlpanel"
+            >Timezone control panel</a>
           </tal:link>
           to fix this.
         </span>

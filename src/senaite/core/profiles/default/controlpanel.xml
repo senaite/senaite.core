@@ -39,12 +39,28 @@
     <permission>Content rules: Manage rules</permission>
   </configlet>
 
-  <!-- Date and Time -->
+  <!-- Date and Time: hidden, because none of its settings is used. The
+       timezone is set in the control panel of the laboratory timezone -->
   <configlet title="Date and Time" action_id="DateAndTime" appId="DateAndTime"
              category="plone-general" condition_expr=""
              icon_expr="string:$portal_url/event_icon.png"
-             url_expr="string:${portal_url}/@@dateandtime-controlpanel" visible="True">
+             url_expr="string:${portal_url}/@@dateandtime-controlpanel" visible="False">
     <permission>Plone Site Setup: Site</permission>
+  </configlet>
+
+  <!-- Timezone of the laboratory -->
+  <configlet
+      title="Timezone"
+      action_id="senaite.core.timezone"
+      appId="senaite.core"
+      category="plone-general"
+      condition_expr=""
+      icon_expr=""
+      url_expr="string:${portal_url}/@@timezone-controlpanel"
+      visible="True"
+      i18n:domain="senaite.core"
+      i18n:attributes="title">
+    <permission>Manage portal</permission>
   </configlet>
 
   <!-- Editing (hidden) -->

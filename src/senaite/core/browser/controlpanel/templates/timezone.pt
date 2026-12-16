@@ -1,0 +1,88 @@
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en"
+      xmlns:tal="http://xml.zope.org/namespaces/tal"
+      xmlns:metal="http://xml.zope.org/namespaces/metal"
+      xmlns:i18n="http://xml.zope.org/namespaces/i18n"
+      lang="en"
+      metal:use-macro="here/prefs_main_template/macros/master"
+      i18n:domain="senaite.core">
+
+<body>
+<div metal:fill-slot="prefs_configlet_main">
+
+  <a id="setup-link" class="link-parent"
+     tal:attributes="href view/control_panel_url"
+     i18n:domain="plone"
+     i18n:translate="">
+    Site Setup
+  </a>
+
+  <h1 class="documentFirstHeading" tal:content="view/label">Timezone</h1>
+
+  <div metal:use-macro="context/global_statusmessage/macros/portal_message">
+    Portal status message
+  </div>
+
+  <p class="documentDescription"
+     i18n:translate="description_timezone_controlpanel">
+    Dates and times are read and displayed in the timezone of the laboratory.
+  </p>
+
+  <dl class="row mb-3" id="timezones-in-use">
+    <dt class="col-sm-3 col-lg-2"
+        i18n:translate="label_timezone_of_server">
+      Timezone of the server
+    </dt>
+    <dd class="col-sm-9 col-lg-10">
+      <span id="server-timezone"
+            tal:content="view/get_server_timezone">UTC</span>
+      <span class="text-muted"
+            i18n:translate="text_timezone_of_server">
+        (TZ variable of its environment)
+      </span>
+    </dd>
+    <dt class="col-sm-3 col-lg-2"
+        i18n:translate="label_timezone_of_laboratory">
+      Timezone of the laboratory
+    </dt>
+    <dd class="col-sm-9 col-lg-10">
+      <span id="laboratory-timezone"
+            tal:content="view/get_laboratory_timezone">UTC</span>
+      <span class="text-muted"
+            tal:condition="view/is_server_timezone_used"
+            i18n:translate="text_timezone_follows_server">
+        (follows the server, because no timezone is selected)
+      </span>
+    </dd>
+  </dl>
+
+  <div class="portalMessage warning alert alert-warning" role="status">
+    <p class="mb-2">
+      <strong i18n:translate="title_timezone_existing_data">
+        Laboratories that hold data already
+      </strong>
+    </p>
+    <p class="mb-2" i18n:translate="text_timezone_existing_data">
+      Select the timezone the laboratory worked in so far. With another
+      timezone:
+    </p>
+    <ul class="mb-0">
+      <li i18n:translate="text_timezone_change_time">
+        Dates and times are displayed with another time of day. The point in
+        time stays the same.
+      </li>
+      <li i18n:translate="text_timezone_change_date">
+        Dates without a time, e.g. a date of birth, can be displayed one day
+        off, because they are kept at midnight.
+      </li>
+    </ul>
+  </div>
+
+  <div id="content-core">
+    <div id="layout-contents">
+      <span tal:replace="structure view/contents" />
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

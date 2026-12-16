@@ -18,7 +18,25 @@
 # Copyright 2018-2025 by it's authors.
 # Some rights reserved, see README and LICENSE.
 
+import pytz
 from Products.CMFPlone.browser.admin import AddPloneSite
+from senaite.core.api import dtime
+
+
+def set_site_timezone(site, timezone):
+    """Set the timezone of the laboratory of the site
+
+    :param site: the portal
+    :param timezone: pytz/Olson timezone name
+    :returns: True if the timezone was set
+    """
+    registry = site.portal_registry
+    if dtime.TIMEZONE_RECORD not in registry:
+        return False
+    if timezone not in pytz.all_timezones:
+        return False
+    registry[dtime.TIMEZONE_RECORD] = timezone
+    return True
 
 
 class AddSENAITESite(AddPloneSite):
@@ -26,3 +44,12 @@ class AddSENAITESite(AddPloneSite):
     default_extension_profiles = (
         "senaite.lims:default",
     )
+
+    def __call__(self):
+        result = super(AddSENAITESite, self).__call__()
+        form = self.request.form
+        if form.get("form.submitted", False):
+            # keep the selected timezone as timezone of the laboratory
+            site = self.context[form.get("site_id", "Plone")]
+            set_site_timezone(site, form.get("portal_timezone", "UTC"))
+        return result
