@@ -489,3 +489,27 @@ class ICalculationImportsRegistry(Interface):
         default=list(CALCULATION_IMPORT_MODULES),
         required=False,
     )
+
+
+class ITimezoneRegistry(Interface):
+    """The timezone of the laboratory
+
+    Not a SENAITE registry: the record is registered with the prefix
+    `senaite` to be found as `senaite.timezone`.
+    """
+
+    timezone = schema.Choice(
+        title=_(
+            u"label_registry_timezone",
+            default=u"Timezone"
+        ),
+        description=_(
+            u"description_registry_timezone",
+            default=u"The timezone of the laboratory. Dates and times are "
+                    u"read and displayed in this timezone. If no timezone "
+                    u"is selected, the timezone of the server is used, "
+                    u"which is the TZ variable of its environment"
+        ),
+        vocabulary="plone.app.vocabularies.Timezones",
+        required=False,
+    )
