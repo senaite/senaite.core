@@ -155,8 +155,11 @@ def get_debugger():
 
 
 def ask(question, default="n"):
-    """Ask a yes/no question and return True for yes
+    """Ask a yes/no question and return True for yes. Without a terminal
+    (e.g. nohup or cron) nobody can answer, so the default is taken.
     """
+    if not sys.stdin.isatty():
+        return default == "y"
     suffix = " [Y/n] " if default == "y" else " [y/N] "
     answer = raw_input(question + suffix).strip().lower()  # noqa: F821
     if not answer:
