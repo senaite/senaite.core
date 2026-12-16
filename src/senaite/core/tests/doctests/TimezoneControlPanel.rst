@@ -47,6 +47,18 @@ The control panel is listed in the site setup:
     >>> action.getActionExpression()
     'string:${portal_url}/@@timezone-controlpanel'
 
+The control panel for date and time is hidden, because its timezone settings
+are not used:
+
+    >>> action = controlpanel.getActionObject("plone-general/DateAndTime")
+    >>> action.getVisibility()
+    False
+
+    >>> "@@dateandtime-controlpanel" in [
+    ...     a["url"].split("/")[-1]
+    ...     for a in controlpanel.enumConfiglets(group="plone-general")]
+    False
+
 It tells the timezone of the server, which is used as long as no timezone is
 selected, and offers the known timezones:
 
