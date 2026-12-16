@@ -46,6 +46,8 @@ from zope.i18n import translate
 
 RX_GMT = r"^(\bGMT\b|)([+-]?)(\d{1,2})(\d{2})?"
 
+EPOCH = datetime(1970, 1, 1, tzinfo=pytz.UTC)
+
 YMD_REGEX = (
     r"^"
     r"((?P<y>(\d+))y){0,1}\s*"  # years
@@ -209,8 +211,9 @@ def to_utc_dt(dt):
     :param dt: DateTime object
     :returns: timezone-aware datetime object in UTC
     """
-    utc = dt.toZone("UTC").asdatetime()
-    return utc.replace(tzinfo=pytz.UTC)
+    # NOTE: Add the microseconds since the epoch, which is exact and much
+    #       faster than the conversion to another `DateTime` in UTC.
+    return EPOCH + timedelta(microseconds=dt.micros())
 
 
 def has_offset_of_DT(timezone, dt):
