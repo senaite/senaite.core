@@ -19,6 +19,7 @@ Test Setup
 
 Imports:
 
+    >>> import calendar
     >>> import os
     >>> import sys
     >>> import time
@@ -250,61 +251,74 @@ ahead of UTC:
 The current date and time
 .........................
 
-Function to compare the current date and time of the datetime API with the
-one of the timezone of the server:
-
-    >>> def get_expected_now():
-    ...     zone = pytz.timezone(dtime.get_os_timezone())
-    ...     return datetime.now(zone)
-
-    >>> def has_expected_offset(dt):
-    ...     return dt.utcoffset() == get_expected_now().utcoffset()
-
-    >>> def is_expected_instant(dt):
-    ...     delta = get_expected_now() - dt
-    ...     return abs(delta.total_seconds()) < 5
-
-The current date and time is correct for a server with an offset of full
-hours to UTC:
+The current date and time is the current `DateTime` of the server, converted
+to a `datetime`:
 
     >>> set_server_timezone("Europe/Berlin")
-    >>> now = dtime.now()
-    >>> has_expected_offset(now)
+    >>> dtime.is_timezone_aware(dtime.now())
     True
-    >>> is_expected_instant(now)
-    True
+
+The result depends on the season. Therefore, fixed points in time are
+converted in the same way here. They are given in UTC:
+
+    >>> def to_server_dt(*utc):
+    ...     timestamp = float(calendar.timegm(utc))
+    ...     return dtime.to_dt(DateTime(timestamp))
+
+    >>> WINTER = (2026, 12, 16, 15, 0, 0)
+    >>> SUMMER = (2026, 6, 16, 15, 0, 0)
+
+    >>> def is_same_instant(dt, utc):
+    ...     return dt == pytz.UTC.localize(datetime(*utc))
+
+This is correct for a server with an offset of full hours to UTC, in winter
+and in summer:
+
+    >>> to_server_dt(*WINTER).isoformat()
+    '2026-12-16T16:00:00+01:00'
+
+    >>> to_server_dt(*SUMMER).isoformat()
+    '2026-06-16T17:00:00+02:00'
 
     >>> set_server_timezone("UTC")
-    >>> now = dtime.now()
-    >>> has_expected_offset(now)
-    True
-    >>> is_expected_instant(now)
-    True
+    >>> to_server_dt(*WINTER).isoformat()
+    '2026-12-16T15:00:00+00:00'
 
 For a server in India, the point in time is right, but the local time is 30
-minutes behind (not desired):
+minutes behind (not desired). It should be 20:30 with an offset of 5:30 hours:
 
     >>> set_server_timezone("Asia/Kolkata")
-    >>> now = dtime.now()
-    >>> is_expected_instant(now)
+    >>> local = to_server_dt(*WINTER)
+    >>> local.isoformat()
+    '2026-12-16T20:00:00+05:00'
+    >>> is_same_instant(local, WINTER)
     True
-    >>> has_expected_offset(now)
-    False
-    >>> now.utcoffset().total_seconds() / 3600
-    5.0
 
-For a server in New York, the offset to UTC is the local mean time of the
-city instead of the one of the timezone, and the point in time is 4 minutes
-off (not desired):
+For a date and time given in the local time of the server, it is the other
+way round. The local time is kept, but the point in time is 30 minutes off
+(not desired):
+
+    >>> dtime.to_dt(DateTime("2026/12/16 10:00")).isoformat()
+    '2026-12-16T10:00:00+05:00'
+
+For a server in New York, the result is correct in summer:
 
     >>> set_server_timezone("America/New_York")
-    >>> now = dtime.now()
-    >>> has_expected_offset(now)
+    >>> local = to_server_dt(*SUMMER)
+    >>> local.isoformat()
+    '2026-06-16T11:00:00-04:00'
+    >>> is_same_instant(local, SUMMER)
+    True
+
+In winter, the offset to UTC is the local mean time of the city instead of
+the one of the timezone, and the point in time is 4 minutes off (not desired).
+It should be 10:00 with an offset of 5 hours:
+
+    >>> local = to_server_dt(*WINTER)
+    >>> local.isoformat()
+    '2026-12-16T10:00:00-04:56'
+    >>> is_same_instant(local, WINTER)
     False
-    >>> is_expected_instant(now)
-    False
-    >>> str(now.utcoffset())
-    '-1 day, 19:04:00'
 
 
 Restore the timezone
