@@ -346,6 +346,38 @@ A scalar change is reported as a single `scalar` line with `before`/`after`:
    ('scalar', 'Not set', 'rb@ridingbytes.com')
 
 
+Fields left out of a diff
+.........................
+
+A computed field mirrors another field, e.g. `SampleTypeTitle` and
+`SampleTypeUID` mirror `SampleType`. Compared as they are, a single change
+of the sample type would show up three times, together with the
+modification date. `get_diff_skip_keys` returns the keys to leave out:
+
+   >>> skip = get_diff_skip_keys(sample)
+   >>> sorted(key for key in skip if key.startswith("SampleType"))
+   ['SampleTypeTitle', 'SampleTypeUID']
+
+   >>> "modification_date" in skip
+   True
+
+   >>> "SampleType" in skip
+   False
+
+`compare_snapshots` takes them with `skip`:
+
+   >>> before = {"SampleType": "uid-water", "SampleTypeTitle": "Water",
+   ...           "SampleTypeUID": "uid-water", "modification_date": "1"}
+   >>> after = {"SampleType": "uid-milk", "SampleTypeTitle": "Milk",
+   ...          "SampleTypeUID": "uid-milk", "modification_date": "2"}
+
+   >>> sorted(compare_snapshots(before, after, raw=True))
+   ['SampleType', 'SampleTypeTitle', 'SampleTypeUID', 'modification_date']
+
+   >>> sorted(compare_snapshots(before, after, raw=True, skip=skip))
+   ['SampleType']
+
+
 Record and DataGrid fields
 ..........................
 

@@ -42,6 +42,10 @@ from zope.interface import noLongerProvides
 
 SNAPSHOT_STORAGE = "senaite.core.snapshots"
 
+# Snapshot keys that never mark a change of their own: the modification
+# date is shown in a column of its own in the audit log
+DIFF_SKIP_KEYS = ("modification_date",)
+
 
 def _objectdata_cache_key(func, obj):
     """Cache Key for object data
@@ -360,7 +364,25 @@ def resume_snapshots_for(obj):
         pass
 
 
-def compare_snapshots(snapshot_a, snapshot_b, raw=False):
+def get_diff_skip_keys(obj):
+    """Returns the snapshot keys to leave out of a diff of the object
+
+    These are the modification date and the computed fields of the object,
+    e.g. `SampleTypeTitle` and `SampleTypeUID` of a sample. A computed
+    field mirrors another field, so it would report the change of that
+    field a second and a third time.
+
+    :param obj: Content object the snapshots belong to
+    :returns: Set of snapshot keys
+    """
+    keys = set(DIFF_SKIP_KEYS)
+    for name, field in api.get_fields(obj).items():
+        if getattr(field, "type", None) == "computed":
+            keys.add(name)
+    return keys
+
+
+def compare_snapshots(snapshot_a, snapshot_b, raw=False, skip=None):
     """Returns a diff of two given snapshots (dictionaries)
 
     `snapshot_a` holds the values *before* and `snapshot_b` the values *after*
@@ -369,6 +391,7 @@ def compare_snapshots(snapshot_a, snapshot_b, raw=False):
     :param snapshot_a: Snapshot with the values before the change
     :param snapshot_b: Snapshot with the values after the change
     :param raw: True to compare the raw values, e.g. UIDs
+    :param skip: Keys to leave out, see `get_diff_skip_keys`
     :returns: Dictionary of field/value pairs that differ
     """
     if not all(map(lambda x: isinstance(x, dict),
@@ -380,9 +403,10 @@ def compare_snapshots(snapshot_a, snapshot_b, raw=False):
     diffs = {}
     # iterate the union of keys so fields added or removed between the two
     # snapshots are reported as well
+    skip = skip or ()
     for key in set(snapshot_a) | set(snapshot_b):
         # skip fields starting with _ or __
-        if key.startswith("_"):
+        if key.startswith("_") or key in skip:
             continue
         value_a = snapshot_a.get(key)
         value_b = snapshot_b.get(key)

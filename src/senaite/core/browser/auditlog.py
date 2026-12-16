@@ -25,6 +25,7 @@ import six
 from bika.lims import api
 from bika.lims import bikaMessageFactory as _
 from senaite.core.api.snapshot import compare_snapshots
+from senaite.core.api.snapshot import get_diff_skip_keys
 from senaite.core.api.snapshot import get_snapshot_by_version
 from senaite.core.api.snapshot import get_snapshot_metadata
 from senaite.core.api.snapshot import get_snapshots
@@ -259,7 +260,9 @@ class AuditLogView(ListingView):
                         self.translate_state(review_state))
 
                 # Rendered Diff
-                diff = compare_snapshots(prev_snapshot, snapshot)
+                diff = compare_snapshots(
+                    prev_snapshot, snapshot,
+                    skip=get_diff_skip_keys(self.context))
                 item["diff"] = self.render_diff(diff)
 
             # append the item
