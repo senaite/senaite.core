@@ -21,9 +21,11 @@
 
 import copy
 import json
+import os
 from collections import Counter
 from datetime import timedelta
 
+import pytz
 import six
 import transaction
 from bika.lims import api
@@ -73,6 +75,7 @@ from senaite.core.catalog.client_catalog import CATALOG_ID as CLIENT_CATALOG
 from senaite.core.config import PROJECTNAME as product
 from senaite.core.interfaces import IContentMigrator
 from senaite.core.registry.schema import ICalculationImportsRegistry
+from senaite.core.registry.schema import ITimezoneRegistry
 from senaite.core.interfaces.catalog import ISenaiteCatalogObject
 from senaite.core.schema.addressfield import BILLING_ADDRESS
 from senaite.core.schema.addressfield import NAIVE_ADDRESS
@@ -3915,3 +3918,44 @@ def reindex_setup_searchable_text(tool):
     logger.info("Reindexing the searchable text of the setup items ...")
     reindex_index(SETUP_CATALOG, "listing_searchable_text")
     logger.info("Reindexing the searchable text of the setup items [DONE]")
+
+
+def get_known_timezone(name):
+    """The name of the timezone, if it is the name of a known timezone
+
+    The TZ variable of the environment may hold other notations as well,
+    like `CET-1CEST`, or be empty. These do not tell the timezone of the
+    laboratory for sure.
+    """
+    if name in pytz.all_timezones:
+        return name
+    return None
+
+
+@upgradestep(product, version)
+def add_timezone_registry_record(tool):
+    """Add the registry record for the timezone of the laboratory
+
+    The record is set to the timezone of the server, so that the laboratory
+    keeps its timezone when the server is moved or its environment changes.
+    It is left empty if the timezone of the server is not known for sure,
+    and the timezone of the system is used as before.
+    """
+    registry = getUtility(IRegistry)
+    registry.registerInterface(ITimezoneRegistry, prefix="senaite")
+
+    if registry.get(dtime.TIMEZONE_RECORD):
+        logger.info("Timezone of the laboratory is set already [SKIP]")
+        return
+
+    timezone = get_known_timezone(os.environ.get("TZ"))
+    if not timezone:
+        logger.warn(
+            "TZ variable of the environment holds no known timezone (%r). "
+            "The timezone of the laboratory is left empty and the timezone "
+            "of the system is used." % os.environ.get("TZ"))
+        return
+
+    registry[dtime.TIMEZONE_RECORD] = timezone
+    logger.info("Timezone of the laboratory set to the timezone of the "
+                "server: %s" % timezone)

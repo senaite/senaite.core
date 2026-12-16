@@ -35,6 +35,9 @@
   <!-- Registry for the configuration of imports -->
   <records interface="senaite.core.registry.schema.IImportRegistry" />
 
+  <!-- Timezone of the laboratory: senaite.timezone -->
+  <records interface="senaite.core.registry.schema.ITimezoneRegistry" prefix="senaite" />
+
   <!-- Site Title -->
   <record name="plone.site_title" interface="Products.CMFPlone.interfaces.controlpanel.ISiteSchema" field="site_title">
     <field type="plone.registry.field.TextLine">

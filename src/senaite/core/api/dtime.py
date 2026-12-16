@@ -39,10 +39,15 @@ from DateTime.DateTime import DateError
 from DateTime.DateTime import DateTimeError
 from DateTime.DateTime import SyntaxError
 from DateTime.DateTime import TimeError
+from plone.registry.interfaces import IRegistry
 from senaite.core.i18n import get_month_name
 from senaite.core.i18n import get_weekday_name
+from zope.component import queryUtility
 from zope.i18n import translate
 
+
+# Name of the registry record for the timezone of the laboratory
+TIMEZONE_RECORD = "senaite.timezone"
 
 RX_GMT = r"^(\bGMT\b|)([+-]?)(\d{1,2})"
 
@@ -376,6 +381,38 @@ def get_os_timezone(default="Etc/GMT"):
     if not is_valid_timezone(timezone):
         return default
     return timezone
+
+
+def get_registry_timezone():
+    """Return the timezone of the laboratory set in the registry
+
+    :returns: timezone name or None if no valid timezone is set
+    """
+    registry = queryUtility(IRegistry)
+    if registry is None:
+        # no site, e.g. in a script
+        return None
+    timezone = registry.get(TIMEZONE_RECORD)
+    if not timezone:
+        return None
+    timezone = str(timezone)
+    if not is_valid_timezone(timezone):
+        return None
+    return timezone
+
+
+def get_default_timezone(default="Etc/GMT"):
+    """Return the timezone of the laboratory
+
+    This is the timezone set in the registry record `senaite.timezone`. If
+    no timezone is set there, the timezone of the system is returned.
+
+    :returns: timezone of the registry, the OS or the default timezone
+    """
+    timezone = get_registry_timezone()
+    if timezone:
+        return timezone
+    return get_os_timezone(default=default)
 
 
 def to_zone(dt, timezone):
