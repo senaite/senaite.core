@@ -4,6 +4,7 @@ Changelog
 2.7.0 (unreleased)
 ------------------
 
+- #3125 Add a control panel for the timezone of the laboratory
 - #3123 Add the registry record for the timezone of the laboratory
 - #3113 List sample partitions always under their primary sample
 - #3117 Fix the default results range of an analysis never found on its sample

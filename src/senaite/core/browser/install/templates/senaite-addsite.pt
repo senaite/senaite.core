@@ -95,7 +95,7 @@
                 <!-- Timezone -->
                 <div class="field">
                   <label for="portal_timezone" i18n:translate="">
-                    Default timezone
+                    Timezone
                   </label>
                   <select id="portal_timezone"
                           class="form-control"
@@ -111,9 +111,9 @@
                     </optgroup>
                   </select>
                   <div class="form-text small text-muted" i18n:translate="">
-                    The default timezone setting of the portal. Users will be able to set
-                    their own timezone, if available timezones are defined in the date and
-                    time settings.
+                    The timezone of the laboratory. Dates and times are read and
+                    displayed in this timezone. It can be changed later in the
+                    site setup.
                   </div>
 
                 </div>

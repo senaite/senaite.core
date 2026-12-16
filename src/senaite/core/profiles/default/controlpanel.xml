@@ -47,6 +47,21 @@
     <permission>Plone Site Setup: Site</permission>
   </configlet>
 
+  <!-- Timezone of the laboratory -->
+  <configlet
+      title="Timezone"
+      action_id="senaite.core.timezone"
+      appId="senaite.core"
+      category="plone-general"
+      condition_expr=""
+      icon_expr=""
+      url_expr="string:${portal_url}/@@timezone-controlpanel"
+      visible="True"
+      i18n:domain="senaite.core"
+      i18n:attributes="title">
+    <permission>Manage portal</permission>
+  </configlet>
+
   <!-- Editing (hidden) -->
   <configlet title="Editing" action_id="EditingSettings" appId="Plone"
              category="plone-content" condition_expr=""
