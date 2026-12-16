@@ -58,12 +58,15 @@ from senaite.core.api.catalog import del_column
 from senaite.core.api.catalog import del_index
 from senaite.core.api.catalog import get_loaded_object
 from senaite.core.api.catalog import get_loaded_object_by_path
+from senaite.core.api.catalog import convert_index_keys_to_unicode
 from senaite.core.api.catalog import reindex_index
 from senaite.core.catalog import ANALYSIS_CATALOG
 from senaite.core.catalog import ATTACHMENTS_CATALOG
 from senaite.core.catalog import CONTACT_CATALOG
 from senaite.core.catalog import REPORT_CATALOG
 from senaite.core.catalog import SAMPLE_CATALOG
+from senaite.core.catalog.indexable import STRUCTURAL_NAMES
+from senaite.core.catalog.indexable import TEXT_INDEX_TYPES
 from senaite.core.catalog import SETUP_CATALOG
 from senaite.core.catalog import WORKSHEET_CATALOG
 from senaite.core.catalog.analysis_catalog import INDEXES as ANALYSIS_INDEXES
@@ -3054,43 +3057,20 @@ def setup_sample_labels(tool):
 
 @upgradestep(product, version)
 def reindex_client_title(tool):
-    """Reindex getClientTitle in the sample catalog with unicode keys
+    """Rewrite the keys of getClientTitle in the sample catalog as unicode
 
-    getClientTitle is now normalized to unicode by an indexer adapter so the
-    FieldIndex can be queried with non-ASCII values (e.g. accented client
-    names) without raising a UnicodeDecodeError on Python 2.
+    getClientTitle is normalized to unicode by an indexer adapter so that
+    the FieldIndex can be queried with a non-ASCII client name without
+    raising a UnicodeDecodeError on Python 2.
 
-    The index BTree must be cleared *before* reindexing. `manage_reindexIndex`
-    and a plain per-object reindex both only re-catalog each object, so a
-    unicode key gets inserted into an index that still holds the old
-    byte-string keys, and comparing the two key types raises a
-    UnicodeDecodeError. With the index emptied first, each object repopulates
-    it with unicode keys only.
-
-    Only the getClientTitle metadata column is refreshed (via the partial
-    update_metadata support in BaseCatalog) instead of recomputing the whole
-    record, which would re-run expensive accessors like getProgress and
-    getAnalysesNum on every sample.
+    The samples are in the index already, only the type of their keys is
+    the old one, so the keys are rewritten in place. Loading every sample
+    to arrive at the very same keys is not worth it.
     """
-    catalog = api.get_tool(SAMPLE_CATALOG)
-
-    # Clear the index BTree so the old byte-string keys are dropped; the
-    # per-object reindex below then fills it with unicode keys only.
-    catalog._catalog.getIndex("getClientTitle").clear()
-
-    brains = catalog(portal_type="AnalysisRequest")
-    total = len(brains)
-    logger.info("Reindexing getClientTitle of %s samples ..." % total)
-    for num, brain in enumerate(brains):
-        if num and num % 1000 == 0:
-            logger.info("Reindexed %s/%s samples ..." % (num, total))
-        obj = get_loaded_object(brain)
-        if obj is None:
-            continue
-        catalog.catalog_object(obj, api.get_path(obj),
-                               idxs=["getClientTitle"],
-                               update_metadata=["getClientTitle"])
-    logger.info("Reindexing getClientTitle [DONE]")
+    logger.info("Rewriting the keys of getClientTitle ...")
+    keys = convert_index_keys_to_unicode(SAMPLE_CATALOG, "getClientTitle")
+    logger.info(
+        "Rewriting the keys of getClientTitle: %s keys [DONE]" % keys)
 
 
 @upgradestep(product, version)
@@ -3915,3 +3895,85 @@ def reindex_setup_searchable_text(tool):
     logger.info("Reindexing the searchable text of the setup items ...")
     reindex_index(SETUP_CATALOG, "listing_searchable_text")
     logger.info("Reindexing the searchable text of the setup items [DONE]")
+
+
+@upgradestep(product, version)
+def index_text_as_unicode(tool):
+    """Rewrite the keys of the text indexes that hold byte strings
+
+    The value of an Archetypes accessor is a byte string, the one of a
+    Dexterity field is unicode, so an index could end up with keys of both
+    types. Comparing them inside a BTree makes Python 2 decode the bytes as
+    ascii, which raises on every key that holds a non-ASCII character.
+
+    The documents are in the index already, so the keys are rewritten in
+    place, without loading a single object. From there on the index is
+    unicode and stays that way, see `senaite.core.catalog.indexable`. Until
+    a catalog is through here its indexes keep working as they are.
+
+    Rewritten are the indexes that hold a byte string with a non-ASCII
+    character, and the ones that hold both types: there the smallest key
+    decides what goes in next, and the first value with an umlaut then
+    lands on the wrong side. An index whose byte strings are plain ascii
+    compares cleanly with unicode and is left alone.
+    """
+    portal = api.get_portal()
+    for catalog in portal.objectValues():
+        if not ISenaiteCatalogObject.providedBy(catalog):
+            continue
+        for index in get_indexes_with_bytes(catalog):
+            logger.info("Rewriting the keys of %s of %s ..." % (
+                index, catalog.getId()))
+            keys = convert_index_keys_to_unicode(catalog, index)
+            logger.info("Rewriting the keys of %s of %s: %s keys [DONE]" % (
+                index, catalog.getId(), keys))
+
+
+def get_indexes_with_bytes(catalog):
+    """Returns the ids of the text indexes of the catalog whose keys are
+    not safe to compare
+
+    Two of them are not: an index that holds a byte string with a non-ASCII
+    character, which raises today, and one that holds both types, where the
+    first value with an umlaut lands on the wrong side of the comparison.
+    An index whose byte strings are all plain ascii keeps working as it is,
+    and rewriting it would mean writing a big BTree for nothing.
+
+    The ones the catalog keeps track of its objects with are left out, their
+    type is not ours to change. They are the same ones the wrapper of
+    `senaite.core.catalog.indexable` keeps its hands off.
+
+    :param catalog: the catalog to look at
+    :returns: list of index ids
+    """
+    indexes = []
+    for index in catalog.Indexes.objectValues():
+        if index.getId() in STRUCTURAL_NAMES:
+            continue
+        if index.__class__.__name__ not in TEXT_INDEX_TYPES:
+            continue
+        if has_unsafe_keys(index):
+            indexes.append(index.getId())
+    return indexes
+
+
+def has_unsafe_keys(index):
+    """Whether the keys of the index are not safe to compare
+
+    :param index: the index to look at
+    :returns: True when the index has to be rewritten
+    """
+    bytes_keys = False
+    unicode_keys = False
+    for key in getattr(index, "_index", {}).keys():
+        if isinstance(key, bytes):
+            bytes_keys = True
+            try:
+                key.decode("ascii")
+            except UnicodeDecodeError:
+                return True
+        elif isinstance(key, six.text_type):
+            unicode_keys = True
+        if bytes_keys and unicode_keys:
+            return True
+    return False
