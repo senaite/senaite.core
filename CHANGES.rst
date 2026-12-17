@@ -4,7 +4,7 @@ Changelog
 2.7.0 (unreleased)
 ------------------
 
-- #3126 Leave computed fields and the modification date out of the audit log diff
+- #3126 Show only the real changes in the audit log diff
 - #3113 List sample partitions always under their primary sample
 - #3117 Fix the default results range of an analysis never found on its sample
 - #3112 Commit each upgrade step and stop at the first failing one
