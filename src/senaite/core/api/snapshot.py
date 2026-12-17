@@ -18,6 +18,7 @@
 # Copyright 2018-2025 by it's authors.
 # Some rights reserved, see README and LICENSE.
 
+import difflib
 import json
 from collections import Counter
 
@@ -67,11 +68,15 @@ DIFF_SKIP_KEYS = (
     "rights",
     "subject",
     "subjects",
+    # the counters of the ID server, read from its storage when a snapshot
+    # of the setup is taken: a state, not a setting
+    "IDServerValues",
 )
 
 # Keys that identify a row of a DataGrid field, e.g. the UID of the service
-# in the results range of a specification or the keyword of an interim
-ROW_IDENTITY_KEYS = ("uid", "keyword")
+# in the results range of a specification, the keyword of an interim or the
+# portal type of an ID formatting
+ROW_IDENTITY_KEYS = ("uid", "keyword", "portal_type")
 
 
 def _objectdata_cache_key(func, obj):
@@ -520,12 +525,56 @@ def _diff_lines(before, after, cache, indent=0):
     if before_seq is not None and after_seq is not None:
         return _sequence_diff_lines(before_seq, after_seq, cache, indent)
 
+    # text over several lines, e.g. an email body or the ID server values
+    if _is_text(before) and _is_text(after) and \
+            u"\n" in api.safe_unicode(before or u"") + \
+            api.safe_unicode(after or u""):
+        return _text_diff_lines(before, after, indent)
+
     # scalars (or a type change between a container and a scalar)
     before_str = _format_value(before, cache)
     after_str = _format_value(after, cache)
     if before_str == after_str:
         return []
     return [_diff_line("scalar", indent, before=before_str, after=after_str)]
+
+
+def _is_text(value):
+    """Checks if the value is a string or empty
+    """
+    return value in (None, "") or isinstance(value, six.string_types)
+
+
+def _text_diff_lines(before, after, indent):
+    """Return the removed and added lines of two texts, in their order
+
+    Only the lines that changed are listed, so a changed sentence of an
+    email body does not repeat the whole text twice. A block of lines that
+    was replaced by as many lines shows each of them before and after.
+    """
+    old = api.safe_unicode(before or u"").splitlines()
+    new = api.safe_unicode(after or u"").splitlines()
+
+    lines = []
+    matcher = difflib.SequenceMatcher(None, old, new, autojunk=False)
+    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
+        if tag == "replace" and i2 - i1 == j2 - j1:
+            lines.extend(_changed_text_line(a, b, indent)
+                         for a, b in zip(old[i1:i2], new[j1:j2]))
+            continue
+        if tag in ("replace", "delete"):
+            lines.extend(_diff_line("removed", indent, value=line)
+                         for line in old[i1:i2])
+        if tag in ("replace", "insert"):
+            lines.extend(_diff_line("added", indent, value=line)
+                         for line in new[j1:j2])
+    return lines
+
+
+def _changed_text_line(before, after, indent):
+    """Return one line for a line of a text that changed
+    """
+    return _diff_line("scalar", indent, before=before, after=after)
 
 
 def _as_record(value):
@@ -665,19 +714,30 @@ def _rows_diff_lines(before, after, cache, indent):
     lines = []
     for label, row_before, row_after in pairs:
         if row_before is None:
-            lines.append(_diff_line(
-                "added", indent, label=label,
-                value=_summarize_record(row_after, cache)))
+            lines.extend(_row_lines("added", row_after, label, key, cache,
+                                    indent))
         elif row_after is None:
-            lines.append(_diff_line(
-                "removed", indent, label=label,
-                value=_summarize_record(row_before, cache)))
+            lines.extend(_row_lines("removed", row_before, label, key, cache,
+                                    indent))
         else:
             child = _diff_lines(row_before, row_after, cache, indent + 1)
             if child:
                 lines.append(_diff_line("group", indent, label=label))
                 lines.extend(child)
     return lines
+
+
+def _row_lines(kind, row, label, key, cache, indent):
+    """Return the line of a row that was added or removed as a whole
+
+    One line with the non-empty values of the row. The identity key is left
+    out, it is the label already.
+    """
+    if isinstance(row, dict) and key:
+        row = dict((name, value) for name, value in row.items()
+                   if name != key)
+    return [_diff_line(kind, indent, label=label,
+                       value=_summarize_record(row, cache))]
 
 
 def _summarize_record(record, cache):

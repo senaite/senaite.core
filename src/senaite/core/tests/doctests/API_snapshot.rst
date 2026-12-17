@@ -362,6 +362,12 @@ either. `get_diff_skip_keys` returns the keys to leave out:
    >>> "creators" in skip, "language" in skip
    (True, True)
 
+The values of the ID server are a state read from its storage when the
+snapshot of the setup is taken, not a setting, and left out as well:
+
+   >>> "IDServerValues" in skip
+   True
+
    >>> "SampleType" in skip
    False
 
@@ -411,10 +417,12 @@ nested scalar change (the unchanged row `F2` is omitted):
    ...   str(l["after"]) if l["after"] else None) for l in rec["Interims"]]
    [('group', 0, 'F1', None, None), ('scalar', 1, 'value', '1', '9'), ('added', 0, 'F3', None, None)]
 
-The added third row carries a compact summary of its values:
+The added row `F3` is one line with its values; its keyword is the label
+already and not repeated:
 
-   >>> str([l for l in rec["Interims"] if l["kind"] == "added"][0]["value"])
-   'keyword=F3; value=3'
+   >>> [(str(l["label"]), str(l["value"]))
+   ...  for l in rec["Interims"] if l["kind"] == "added"]
+   [('F3', 'value=3')]
 
 A row inserted in the middle is reported as added, and the rows below it
 are not compared with their neighbours:
@@ -428,8 +436,22 @@ are not compared with their neighbours:
    ...     {"keyword": "Fe", "min": "3", "max": "4"}]}
 
    >>> rec = compare_snapshots(before, after, raw=False)
-   >>> [(l["kind"], str(l["label"])) for l in rec["ResultsRange"]]
-   [('added', 'Au')]
+   >>> [(l["kind"], l["indent"], str(l["label"])) for l in rec["ResultsRange"]]
+   [('added', 0, 'Au')]
+
+The rows of an ID formatting are matched by their portal type:
+
+   >>> before = {"IDFormatting": [
+   ...     {"portal_type": "Batch", "form": "B-{seq:03d}"},
+   ...     {"portal_type": "Worksheet", "form": "WS-{seq:03d}"}]}
+   >>> after = {"IDFormatting": [
+   ...     {"portal_type": "SamplePoint", "form": "SP-{seq:03d}"},
+   ...     {"portal_type": "Batch", "form": "B{year}-{seq:06d}"},
+   ...     {"portal_type": "Worksheet", "form": "WS-{seq:03d}"}]}
+
+   >>> rec = compare_snapshots(before, after, raw=False)
+   >>> [(l["kind"], l["indent"], str(l["label"])) for l in rec["IDFormatting"]]
+   [('added', 0, 'SamplePoint'), ('group', 0, 'Batch'), ('scalar', 1, 'form')]
 
 Rows without such a key are matched by their position:
 
@@ -440,6 +462,37 @@ Rows without such a key are matched by their position:
    >>> [(l["kind"], str(l["label"]) if l["label"] else None)
    ...  for l in rec["Rows"]]
    [('group', 'Row 2'), ('scalar', 'name')]
+
+
+Text over several lines
+.......................
+
+A text over several lines, e.g. an email body, is compared line by line.
+Only the lines that changed are listed, in their order. A line that was
+replaced shows its text before and after:
+
+   >>> before = {"Body": "Dear Sir,\nplease find the report.\nRegards"}
+   >>> after = {"Body": "Dear Madam,\nplease find the report.\nRegards"}
+
+   >>> rec = compare_snapshots(before, after, raw=False)
+   >>> [(l["kind"], str(l["before"]), str(l["after"])) for l in rec["Body"]]
+   [('scalar', 'Dear Sir,', 'Dear Madam,')]
+
+Lines that were added or removed are listed as such:
+
+   >>> before = {"Body": "Dear Sir,\nRegards"}
+   >>> after = {"Body": "Dear Sir,\nplease find the report.\nRegards"}
+
+   >>> rec = compare_snapshots(before, after, raw=False)
+   >>> [(l["kind"], str(l["value"])) for l in rec["Body"]]
+   [('added', 'please find the report.')]
+
+A text on a single line stays a before and after value:
+
+   >>> rec = compare_snapshots({"Title": "Lab A"}, {"Title": "Lab B"})
+   >>> line = rec["Title"][0]
+   >>> line["kind"], str(line["before"]), str(line["after"])
+   ('scalar', 'Lab A', 'Lab B')
 
 
 Pause and Resume Snapshots
