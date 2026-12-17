@@ -590,3 +590,19 @@ is also not displayed:
 
     >>> IAuditable.providedBy(sample)
     False
+
+
+Snapshot column of the audit log
+................................
+
+The audit log shows a snapshot as JSON. Files embedded as data URIs, e.g.
+a logo in an email template, are shortened to their header and size:
+
+   >>> from senaite.core.browser.auditlog import shorten_data_uris
+   >>> logo = "data:image/png;base64," + "A" * 4096
+   >>> data = shorten_data_uris({"Body": '<img src="' + logo + '" />', "Count": 1})
+   >>> str(data["Body"])
+   '<img src="data:image/png;base64,... (3 KB)" />'
+
+   >>> data["Count"]
+   1
