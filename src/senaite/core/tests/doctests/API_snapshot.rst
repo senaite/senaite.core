@@ -351,31 +351,38 @@ Fields left out of a diff
 
 A computed field mirrors another field, e.g. `SampleTypeTitle` and
 `SampleTypeUID` mirror `SampleType`. Compared as they are, a single change
-of the sample type would show up three times, together with the
-modification date. `get_diff_skip_keys` returns the keys to leave out:
+of the sample type would show up three times. The default metadata of
+Plone, e.g. `creators` or `language`, are of no use in the audit log
+either. `get_diff_skip_keys` returns the keys to leave out:
 
    >>> skip = get_diff_skip_keys(sample)
    >>> sorted(key for key in skip if key.startswith("SampleType"))
    ['SampleTypeTitle', 'SampleTypeUID']
 
-   >>> "modification_date" in skip
-   True
+   >>> "creators" in skip, "language" in skip
+   (True, True)
 
    >>> "SampleType" in skip
    False
 
+The creation and the modification date stay in the diff:
+
+   >>> "creation_date" in skip, "modification_date" in skip
+   (False, False)
+
 `compare_snapshots` takes them with `skip`:
 
    >>> before = {"SampleType": "uid-water", "SampleTypeTitle": "Water",
-   ...           "SampleTypeUID": "uid-water", "modification_date": "1"}
+   ...           "SampleTypeUID": "uid-water", "creators": ["admin"],
+   ...           "modification_date": "1"}
    >>> after = {"SampleType": "uid-milk", "SampleTypeTitle": "Milk",
    ...          "SampleTypeUID": "uid-milk", "modification_date": "2"}
 
    >>> sorted(compare_snapshots(before, after, raw=True))
-   ['SampleType', 'SampleTypeTitle', 'SampleTypeUID', 'modification_date']
+   ['SampleType', 'SampleTypeTitle', 'SampleTypeUID', 'creators', 'modification_date']
 
    >>> sorted(compare_snapshots(before, after, raw=True, skip=skip))
-   ['SampleType']
+   ['SampleType', 'modification_date']
 
 
 Record and DataGrid fields

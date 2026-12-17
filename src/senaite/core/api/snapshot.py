@@ -42,9 +42,32 @@ from zope.interface import noLongerProvides
 
 SNAPSHOT_STORAGE = "senaite.core.snapshots"
 
-# Snapshot keys that never mark a change of their own: the modification
-# date is shown in a column of its own in the audit log
-DIFF_SKIP_KEYS = ("modification_date",)
+# Snapshot keys left out of a diff: the default metadata of Plone, with
+# their names in Archetypes and in Dexterity. They are of no use in the
+# audit log, and a type that moved from AT to DX would list every one of
+# them as removed.
+DIFF_SKIP_KEYS = (
+    "allowDiscussion",
+    "allow_discussion",
+    "constrainTypesMode",
+    "contributors",
+    "creators",
+    "effective",
+    "effectiveDate",
+    "excludeFromNav",
+    "exclude_from_nav",
+    "expirationDate",
+    "expires",
+    "immediatelyAddableTypes",
+    "language",
+    "locallyAllowedTypes",
+    "location",
+    "nextPreviousEnabled",
+    "relatedItems",
+    "rights",
+    "subject",
+    "subjects",
+)
 
 
 def _objectdata_cache_key(func, obj):
@@ -367,10 +390,11 @@ def resume_snapshots_for(obj):
 def get_diff_skip_keys(obj):
     """Returns the snapshot keys to leave out of a diff of the object
 
-    These are the modification date and the computed fields of the object,
-    e.g. `SampleTypeTitle` and `SampleTypeUID` of a sample. A computed
-    field mirrors another field, so it would report the change of that
-    field a second and a third time.
+    These are the default metadata of Plone (`DIFF_SKIP_KEYS`) and the
+    computed fields of the object, e.g. `SampleTypeTitle` and
+    `SampleTypeUID` of a sample. A computed field mirrors another field,
+    so it would report the change of that field a second and a third
+    time.
 
     :param obj: Content object the snapshots belong to
     :returns: Set of snapshot keys
