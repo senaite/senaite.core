@@ -45,6 +45,14 @@ from senaite.core.browser.listing.base import ListingView
 # in an email template
 DATA_URI = re.compile(r"(data:[\w/+.-]+;base64,)([A-Za-z0-9+/=\s]+)")
 
+# The snapshot as JSON: wide enough to read, words kept whole and only what
+# does not fit on a line broken, and a scroll area of its own instead of a
+# row as long as the snapshot
+SNAPSHOT_HTML = (
+    u"<pre class=\"auditlog-snapshot\" style=\"min-width: 40em; "
+    u"max-height: 30em; overflow: auto; white-space: pre-wrap; "
+    u"overflow-wrap: anywhere;\">{}</pre>")
+
 
 def shorten_data_uri(value):
     """Return a string with every data URI in it shortened to its header and
@@ -222,9 +230,8 @@ class AuditLogView(ListingView):
         """
         data = json.dumps(shorten_data_uris(snapshot), indent=2,
                           sort_keys=True)
-        return u"<pre class=\"auditlog-snapshot\" style=\"white-space: " \
-               u"pre-wrap; word-break: break-all;\">{}</pre>".format(
-                   cgi.escape(api.safe_unicode(data), quote=True))
+        return SNAPSHOT_HTML.format(
+            cgi.escape(api.safe_unicode(data), quote=True))
 
     def translate_state(self, s):
         """Translate the given state string
