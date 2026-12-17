@@ -43,7 +43,7 @@ from senaite.core.browser.listing.base import ListingView
 
 # The header and the base64 payload of a data URI, e.g. an image embedded
 # in an email template
-DATA_URI = re.compile(r"(data:[\w/+.-]+;base64,)([A-Za-z0-9+/=\s]+)")
+DATA_URI = re.compile(r"(data:[\w/+.-]+;base64,)([A-Za-z0-9+/]+={0,2})")
 
 # The snapshot as JSON: wide enough to read, words kept whole and only what
 # does not fit on a line broken, and a scroll area of its own instead of a
@@ -254,6 +254,9 @@ class AuditLogView(ListingView):
         # slice a batch
         batch = snapshots[self.limit_from:self.limit_from+self.pagesize]
 
+        # the keys to leave out of the diff are the same for every version
+        skip = get_diff_skip_keys(self.context)
+
         for num, snapshot in enumerate(batch):
             item = self.make_empty_item(**snapshot)
 
@@ -317,9 +320,7 @@ class AuditLogView(ListingView):
                         self.translate_state(review_state))
 
                 # Rendered Diff
-                diff = compare_snapshots(
-                    prev_snapshot, snapshot,
-                    skip=get_diff_skip_keys(self.context))
+                diff = compare_snapshots(prev_snapshot, snapshot, skip=skip)
                 item["diff"] = self.render_diff(diff)
 
             # append the item

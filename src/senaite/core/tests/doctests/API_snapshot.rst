@@ -606,3 +606,9 @@ a logo in an email template, are shortened to their header and size:
 
    >>> data["Count"]
    1
+
+Text after a data URI stays as it is:
+
+   >>> data = shorten_data_uris({"Body": logo + "== and more text"})
+   >>> str(data["Body"])
+   'data:image/png;base64,... (3 KB) and more text'
