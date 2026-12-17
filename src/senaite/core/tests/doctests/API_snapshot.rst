@@ -487,6 +487,22 @@ Lines that were added or removed are listed as such:
    >>> [(l["kind"], str(l["value"])) for l in rec["Body"]]
    [('added', 'please find the report.')]
 
+A date and time is shown in the localized long format, like everywhere
+else in the user interface:
+
+   >>> from senaite.core.api import dtime
+   >>> before = {"DateSampled": "2026-12-10T09:17:00+01:00"}
+   >>> after = {"DateSampled": "2026-12-11T09:17:00+01:00"}
+
+   >>> line = compare_snapshots(before, after)["DateSampled"][0]
+   >>> expected = dtime.to_localized_time(
+   ...     dtime.to_DT("2026-12-11T09:17:00+01:00"), long_format=True)
+   >>> line["after"] == expected
+   True
+
+   >>> "T09:17" in line["after"]
+   False
+
 A text on a single line stays a before and after value:
 
    >>> rec = compare_snapshots({"Title": "Lab A"}, {"Title": "Lab B"})

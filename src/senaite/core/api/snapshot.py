@@ -20,6 +20,7 @@
 
 import difflib
 import json
+import re
 from collections import Counter
 
 import six
@@ -77,6 +78,10 @@ DIFF_SKIP_KEYS = (
 # in the results range of a specification, the keyword of an interim or the
 # portal type of an ID formatting
 ROW_IDENTITY_KEYS = ("uid", "keyword", "portal_type")
+
+# A date and time as a snapshot stores it, e.g. 2026-12-15T16:00:42+01:00
+ISO_DATETIME = re.compile(
+    r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$")
 
 
 def _objectdata_cache_key(func, obj):
@@ -793,8 +798,19 @@ def _format_value(value, cache):
             return api.safe_unicode(value.replace(portal_path, "", 1))
         if api.is_uid(value):
             return _resolve_uid(value, cache)
+        if ISO_DATETIME.match(value):
+            return _format_datetime(value)
         return api.safe_unicode(value)
     return api.safe_unicode(str(value))
+
+
+def _format_datetime(value):
+    """Return a date and time of a snapshot in the localized long format
+    """
+    date = dtime.to_DT(value)
+    if not date:
+        return api.safe_unicode(value)
+    return api.safe_unicode(dtime.to_localized_time(date, long_format=True))
 
 
 def _resolve_uid(uid, cache):
