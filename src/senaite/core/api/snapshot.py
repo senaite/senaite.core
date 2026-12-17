@@ -69,6 +69,10 @@ DIFF_SKIP_KEYS = (
     "subjects",
 )
 
+# Keys that identify a row of a DataGrid field, e.g. the UID of the service
+# in the results range of a specification or the keyword of an interim
+ROW_IDENTITY_KEYS = ("uid", "keyword")
+
 
 def _objectdata_cache_key(func, obj):
     """Cache Key for object data
@@ -568,8 +572,9 @@ def _record_diff_lines(before, after, cache, indent):
 
 def _sequence_diff_lines(before, after, cache, indent):
     """Return the diff lines for two sequences. Sequences of records (e.g.
-    DataGrid rows) are aligned by position and diffed row by row; plain value
-    sequences (e.g. UID references) are diffed element by element.
+    DataGrid rows) are aligned by their identity key, or by position when
+    they have none, and diffed row by row; plain value sequences (e.g. UID
+    references) are diffed element by element.
     """
     has_records = any(isinstance(x, dict) for x in before + after)
     if has_records:
@@ -592,15 +597,73 @@ def _values_diff_lines(before, after, cache, indent):
     return lines
 
 
-def _rows_diff_lines(before, after, cache, indent):
-    """Return the diff lines for two sequences of records, aligned by position
+def _row_identity_key(before, after):
+    """Return the key that identifies every row of both sequences, or None
+
+    The key has to be present and unique in each sequence, otherwise rows
+    cannot be matched by it.
     """
-    lines = []
+    rows = before + after
+    if not all(isinstance(row, dict) for row in rows):
+        return None
+    for key in ROW_IDENTITY_KEYS:
+        if not all(row.get(key) for row in rows):
+            continue
+        if all(_is_unique(row.get(key) for row in seq)
+               for seq in (before, after)):
+            return key
+    return None
+
+
+def _is_unique(values):
+    """Checks if the values contain no duplicates
+    """
+    values = list(values)
+    return len(values) == len(set(values))
+
+
+def _rows_by_key(before, after, key, cache):
+    """Pair the rows of two sequences by their identity key
+
+    Rows keep the order of the sequence after the change, rows that were
+    removed follow at the end. The label of a row is its identity, e.g. the
+    title of the service a UID points to.
+    """
+    old = dict((row[key], row) for row in before)
+    new = dict((row[key], row) for row in after)
+    order = [row[key] for row in after]
+    order.extend(row[key] for row in before if row[key] not in new)
+    for ident in order:
+        label = _format_value(ident, cache)
+        yield label, old.get(ident), new.get(ident)
+
+
+def _rows_by_position(before, after):
+    """Pair the rows of two sequences by their position
+    """
     for idx in range(max(len(before), len(after))):
-        row_before = before[idx] if idx < len(before) else None
-        row_after = after[idx] if idx < len(after) else None
         label = translate(
             _(u"Row ${num}", mapping={"num": idx + 1}), to_utf8=False)
+        row_before = before[idx] if idx < len(before) else None
+        row_after = after[idx] if idx < len(after) else None
+        yield label, row_before, row_after
+
+
+def _rows_diff_lines(before, after, cache, indent):
+    """Return the diff lines for two sequences of records
+
+    Rows with an identity key (see `ROW_IDENTITY_KEYS`) are matched by it,
+    so a row inserted in the middle does not shift every row below it onto
+    its neighbour. Rows without one are matched by position.
+    """
+    key = _row_identity_key(before, after)
+    if key:
+        pairs = _rows_by_key(before, after, key, cache)
+    else:
+        pairs = _rows_by_position(before, after)
+
+    lines = []
+    for label, row_before, row_after in pairs:
         if row_before is None:
             lines.append(_diff_line(
                 "added", indent, label=label,

@@ -402,18 +402,44 @@ snapshots directly to `compare_snapshots` to illustrate this:
 
    >>> rec = compare_snapshots(before, after, raw=False)
 
-The first row changed its `value` from 1 to 9, reported as a labeled row group
-with a nested scalar change (the unchanged second row is omitted):
+The rows are matched by their `keyword`, which labels them. The row `F1`
+changed its `value` from 1 to 9, reported as a labeled row group with a
+nested scalar change (the unchanged row `F2` is omitted):
 
    >>> [(l["kind"], l["indent"], str(l["label"]) if l["label"] else None,
    ...   str(l["before"]) if l["before"] else None,
    ...   str(l["after"]) if l["after"] else None) for l in rec["Interims"]]
-   [('group', 0, 'Row 1', None, None), ('scalar', 1, 'value', '1', '9'), ('added', 0, 'Row 3', None, None)]
+   [('group', 0, 'F1', None, None), ('scalar', 1, 'value', '1', '9'), ('added', 0, 'F3', None, None)]
 
 The added third row carries a compact summary of its values:
 
    >>> str([l for l in rec["Interims"] if l["kind"] == "added"][0]["value"])
    'keyword=F3; value=3'
+
+A row inserted in the middle is reported as added, and the rows below it
+are not compared with their neighbours:
+
+   >>> before = {"ResultsRange": [
+   ...     {"keyword": "Cu", "min": "1", "max": "2"},
+   ...     {"keyword": "Fe", "min": "3", "max": "4"}]}
+   >>> after = {"ResultsRange": [
+   ...     {"keyword": "Au", "min": "5", "max": "6"},
+   ...     {"keyword": "Cu", "min": "1", "max": "2"},
+   ...     {"keyword": "Fe", "min": "3", "max": "4"}]}
+
+   >>> rec = compare_snapshots(before, after, raw=False)
+   >>> [(l["kind"], str(l["label"])) for l in rec["ResultsRange"]]
+   [('added', 'Au')]
+
+Rows without such a key are matched by their position:
+
+   >>> before = {"Rows": [{"name": "a"}, {"name": "b"}]}
+   >>> after = {"Rows": [{"name": "a"}, {"name": "c"}]}
+
+   >>> rec = compare_snapshots(before, after, raw=False)
+   >>> [(l["kind"], str(l["label"]) if l["label"] else None)
+   ...  for l in rec["Rows"]]
+   [('group', 'Row 2'), ('scalar', 'name')]
 
 
 Pause and Resume Snapshots
