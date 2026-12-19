@@ -3033,6 +3033,32 @@ Still, destination container must allow the object's type:
     [...]
     ValueError: Disallowed subobject type: Contact
 
+An Archetypes object moved into a container with a temporary id, as the
+migrations to Dexterity do before they give the container its final id, has
+a single record in the UID catalog once the container is renamed:
+
+    >>> from bika.lims.content.client import Client
+    >>> from bika.lims.utils import tmpID
+    >>> temp_id = tmpID()
+    >>> portal.clients._setObject(temp_id, Client(temp_id)) == temp_id
+    True
+    >>> temp = portal.clients._getOb(temp_id)
+
+    >>> client = api.create(portal.clients, "Client", title="Moved Client")
+    >>> api.is_at_content(client)
+    True
+    >>> uid = api.get_uid(client)
+    >>> client = api.move_object(client, temp, check_constraints=False)
+
+    >>> portal.clients.manage_renameObject(temp_id, "renamed-client")
+    >>> client = portal.clients["renamed-client"][api.get_id(client)]
+    >>> paths = [brain.getPath() for brain in uid_catalog(UID=uid)]
+    >>> paths == [api.get_uid_catalog_path(client)]
+    True
+
+    >>> api.get_object_by_uid(uid) == client
+    True
+
 
 Validate an object
 ..................
