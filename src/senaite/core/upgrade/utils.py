@@ -517,7 +517,13 @@ def remove_duplicate_uid_catalog_records_of(uid):
     keep = []
     for path in paths:
         obj = resolve_uid_catalog_path(portal, path)
-        if obj is None or api.get_uid(obj) != uid:
+        if obj is None:
+            # the path is gone, e.g. the temporary id of a container
+            continue
+        if api.get_uid(obj) != uid:
+            logger.warn("uid_catalog record '%s' of %s points to %s of "
+                        "another UID, %s" % (path, uid, repr(obj),
+                                             api.get_uid(obj)))
             continue
         if api.get_uid_catalog_path(obj) == path:
             keep.append(path)
