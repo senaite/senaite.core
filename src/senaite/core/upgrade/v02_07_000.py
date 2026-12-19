@@ -3966,8 +3966,7 @@ def remove_duplicate_uid_catalog_records(tool):
     """
     logger.info("Removing duplicate uid_catalog records ...")
 
-    portal = tool.aq_inner.aq_parent
-    catalog = api.get_tool("uid_catalog", context=portal)
+    catalog = api.get_tool("uid_catalog")
 
     # As many UIDs as records means no UID has a second record. Both counts
     # are kept by the catalog, so a database without duplicates is done
@@ -3982,8 +3981,8 @@ def remove_duplicate_uid_catalog_records(tool):
     logger.info("Found %s UIDs with more than one record" % len(duplicates))
 
     removed = 0
-    for uid, paths in duplicates:
-        removed += len(remove_duplicate_uid_catalog_records_of(uid, paths))
+    for uid in duplicates:
+        removed += len(remove_duplicate_uid_catalog_records_of(uid))
 
     logger.info("Removing duplicate uid_catalog records: %s removed [DONE]"
                 % removed)

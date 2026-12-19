@@ -491,23 +491,17 @@ def get_duplicate_uids(catalog):
     Read from the `UID` index, so that no object has to be woken up.
 
     :param catalog: a catalog tool
-    :returns: list of (UID, paths) tuples, empty if the catalog has no `UID`
-              index
+    :returns: list of UIDs, empty if the catalog has no `UID` index
     """
     if "UID" not in catalog.indexes():
         return []
     index = catalog._catalog.getIndex("UID")
-    duplicates = []
-    for uid, rids in index._index.items():
-        # a single record is stored as an int, several as a set
-        if isinstance(rids, int):
-            continue
-        paths = [catalog.getpath(rid) for rid in rids]
-        duplicates.append((uid, paths))
-    return duplicates
+    # a single record is stored as an int, several as a set
+    return [uid for uid, rids in index._index.items()
+            if not isinstance(rids, int)]
 
 
-def remove_duplicate_uid_catalog_records_of(uid, paths):
+def remove_duplicate_uid_catalog_records_of(uid):
     """Keep the record of the UID whose path points to its object
     and remove the others from the uid_catalog
 
@@ -515,10 +509,11 @@ def remove_duplicate_uid_catalog_records_of(uid, paths):
     record to keep then.
 
     :param uid: the UID with more than one record
-    :param paths: the paths of its records in the uid_catalog
     :returns: the paths removed
     """
     portal = api.get_portal()
+    catalog = api.get_tool("uid_catalog")
+    paths = [brain.getPath() for brain in catalog(UID=uid)]
     keep = []
     for path in paths:
         obj = resolve_uid_catalog_path(portal, path)
@@ -533,7 +528,6 @@ def remove_duplicate_uid_catalog_records_of(uid, paths):
         return []
 
     removed = [path for path in paths if path not in keep]
-    catalog = api.get_tool("uid_catalog")
     for path in removed:
         catalog.uncatalog_object(path)
         logger.info("Removed duplicate uid_catalog record '%s' of %s"
