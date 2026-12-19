@@ -176,6 +176,7 @@ This holds for `DateTime` objects, also if they carry another timezone:
     >>> pacific = DateTime("2026/12/16 23:30 US/Pacific")
     >>> on_server(BERLIN, localized, pacific)
     '2026-12-17 08:30'
+
     >>> on_server(BERLIN, formatted, pacific)
     '2026-12-17 08:30'
 
@@ -185,6 +186,7 @@ keep the timezone they were stored with (not desired):
     >>> pacific_dt = dtime.to_dt(pacific)
     >>> on_server(BERLIN, localized, pacific_dt)
     '2026-12-17 08:30'
+
     >>> on_server(BERLIN, formatted, pacific_dt)
     '2026-12-16 23:30'
 
@@ -276,6 +278,12 @@ to UTC. The zone of the server gets lost:
     >>> on_server(BERLIN, get_timezones, "2026/06/16 10:00")
     ('GMT+2', 'Etc/GMT-2')
 
+There are no such zones for offsets that are not full hours. India is 5:30
+hours ahead of UTC, and the timezone of the server is returned there:
+
+    >>> on_server(KOLKATA, get_timezones, "2026/12/16 10:00")
+    ('GMT+0530', 'Asia/Kolkata')
+
 Offsets that are not full hours are cut (not desired). India is 5:30 hours
 ahead of UTC:
 
@@ -319,6 +327,22 @@ and in summer:
     >>> on_server(UTC, to_server_dt, WINTER)
     ('2026-12-16T15:00:00+00:00', True)
 
+This is also correct for a server with an offset to UTC that is not in full
+hours:
+
+    >>> on_server(KOLKATA, to_server_dt, WINTER)
+    ('2026-12-16T20:30:00+05:30', True)
+
+And for a server in a timezone that `DateTime` knows by name, like
+`US/Eastern`:
+
+    >>> on_server(NEW_YORK, to_server_dt, WINTER)
+    ('2026-12-16T10:00:00-05:00', True)
+
+    >>> on_server(NEW_YORK, to_server_dt, SUMMER)
+    ('2026-06-16T11:00:00-04:00', True)
+
+A date and time given in the local time of the server keeps its time:
 For a server in India, the point in time is right, but the local time is 30
 minutes behind (not desired). It should be 20:30 with an offset of 5:30 hours:
 
@@ -331,6 +355,21 @@ way round. The local time is kept, but the point in time is 30 minutes off
 
     >>> def to_local_dt(value):
     ...     return dtime.to_dt(DateTime(value)).isoformat()
+
+    >>> on_server(BERLIN, to_local_dt, "2026/12/16 10:00")
+    '2026-12-16T10:00:00+01:00'
+
+    >>> on_server(KOLKATA, to_local_dt, "2026/12/16 10:00")
+    '2026-12-16T10:00:00+05:30'
+
+    >>> on_server(NEW_YORK, to_local_dt, "2026/12/16 10:00")
+    '2026-12-16T10:00:00-05:00'
+
+The offset is also kept for a date and time of a timezone that is not the one
+of the server:
+
+    >>> on_server(BERLIN, to_local_dt, "2026/12/16 10:00 GMT+0530")
+    '2026-12-16T10:00:00+05:30'
 
     >>> on_server(KOLKATA, to_local_dt, "2026/12/16 10:00")
     '2026-12-16T10:00:00+05:00'

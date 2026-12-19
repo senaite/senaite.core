@@ -4,6 +4,7 @@ Changelog
 2.7.0 (unreleased)
 ------------------
 
+- #3122 Fix the offset to UTC of dates in named and half-hour timezones
 - #3121 Run the doctests in a fixed order
 - #3120 Add a doctest for the timezone handling
 - #3119 Fix the analyst reassignment in the worksheets listing

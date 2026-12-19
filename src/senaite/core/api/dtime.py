@@ -44,7 +44,9 @@ from senaite.core.i18n import get_weekday_name
 from zope.i18n import translate
 
 
-RX_GMT = r"^(\bGMT\b|)([+-]?)(\d{1,2})"
+RX_GMT = r"^(\bGMT\b|)([+-]?)(\d{1,2})(\d{2})?"
+
+EPOCH = datetime(1970, 1, 1, tzinfo=pytz.UTC)
 
 YMD_REGEX = (
     r"^"
@@ -187,12 +189,11 @@ def to_dt(dt):
     :returns: datetime object
     """
     if is_DT(dt):
-        # get a valid pytz timezone
-        tz = get_timezone(dt)
-        dt = dt.asdatetime()
-        if is_valid_timezone(tz):
-            dt = to_zone(dt, tz)
-        return dt
+        # NOTE: `DateTime.asdatetime` attaches the pytz timezone without
+        #       localizing it, which results in the local mean time of the
+        #       zone, e.g. `-04:56` for `US/Eastern`. Convert from UTC instead.
+        zone = get_zone_of_DT(dt)
+        return to_utc_dt(dt).astimezone(zone)
     elif is_str(dt):
         DT = to_DT(dt)
         return to_dt(DT)
@@ -202,6 +203,45 @@ def to_dt(dt):
         return datetime(dt.year, dt.month, dt.day)
     else:
         return None
+
+
+def to_utc_dt(dt):
+    """Convert a DateTime to a datetime in UTC
+
+    :param dt: DateTime object
+    :returns: timezone-aware datetime object in UTC
+    """
+    # NOTE: Add the microseconds since the epoch, which is exact and much
+    #       faster than the conversion to another `DateTime` in UTC.
+    return EPOCH + timedelta(microseconds=dt.micros())
+
+
+def has_offset_of_DT(timezone, dt):
+    """Checks if the timezone has the UTC offset of the DateTime
+
+    :param timezone: pytz/Olson timezone name
+    :param dt: DateTime object
+    :returns: True if the UTC offset of the timezone at the date and time of
+        the DateTime is the same as the one of the DateTime
+    """
+    if not is_valid_timezone(timezone):
+        return False
+    local = to_utc_dt(dt).astimezone(pytz.timezone(timezone))
+    return local.utcoffset().total_seconds() == dt.tzoffset()
+
+
+def get_zone_of_DT(dt):
+    """Get the pytz timezone that matches the UTC offset of the DateTime
+
+    :param dt: DateTime object
+    :returns: pytz tzinfo object
+    """
+    timezone = get_timezone(dt)
+    if has_offset_of_DT(timezone, dt):
+        return pytz.timezone(timezone)
+    # no timezone known for this offset, e.g. `GMT+0530` on a server that is
+    # not located in such a timezone
+    return pytz.FixedOffset(dt.tzoffset() // 60)
 
 
 def now():
@@ -307,6 +347,14 @@ def get_timezone(dt, default="Etc/GMT"):
         if match:
             groups = match.groups()
             hours = to_int(groups[2], 0)
+            minutes = to_int(groups[3], 0)
+            if minutes and is_DT(dt):
+                # The "Etc" area knows full hours only. Use the timezone of
+                # the system if it has this offset, e.g. `Asia/Kolkata`.
+                os_tz = get_os_timezone()
+                if has_offset_of_DT(os_tz, dt):
+                    return os_tz
+
             if not hours:
                 return "Etc/GMT"
 
