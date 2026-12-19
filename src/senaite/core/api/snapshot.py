@@ -18,7 +18,9 @@
 # Copyright 2018-2025 by it's authors.
 # Some rights reserved, see README and LICENSE.
 
+import difflib
 import json
+import re
 from collections import Counter
 
 import six
@@ -41,6 +43,45 @@ from zope.interface import alsoProvides
 from zope.interface import noLongerProvides
 
 SNAPSHOT_STORAGE = "senaite.core.snapshots"
+
+# Snapshot keys left out of a diff: the default metadata of Plone, with
+# their names in Archetypes and in Dexterity. They are of no use in the
+# audit log, and a type that moved from AT to DX would list every one of
+# them as removed.
+DIFF_SKIP_KEYS = (
+    "allowDiscussion",
+    "allow_discussion",
+    "constrainTypesMode",
+    "contributors",
+    "creators",
+    "effective",
+    "effectiveDate",
+    "excludeFromNav",
+    "exclude_from_nav",
+    "expirationDate",
+    "expires",
+    "immediatelyAddableTypes",
+    "language",
+    "locallyAllowedTypes",
+    "location",
+    "nextPreviousEnabled",
+    "relatedItems",
+    "rights",
+    "subject",
+    "subjects",
+    # the counters of the ID server, read from its storage when a snapshot
+    # of the setup is taken: a state, not a setting
+    "IDServerValues",
+)
+
+# Keys that identify a row of a DataGrid field, e.g. the UID of the service
+# in the results range of a specification, the keyword of an interim or the
+# portal type of an ID formatting
+ROW_IDENTITY_KEYS = ("uid", "keyword", "portal_type")
+
+# A date and time as a snapshot stores it, e.g. 2026-12-15T16:00:42+01:00
+ISO_DATETIME = re.compile(
+    r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$")
 
 
 def _objectdata_cache_key(func, obj):
@@ -360,7 +401,26 @@ def resume_snapshots_for(obj):
         pass
 
 
-def compare_snapshots(snapshot_a, snapshot_b, raw=False):
+def get_diff_skip_keys(obj):
+    """Returns the snapshot keys to leave out of a diff of the object
+
+    These are the default metadata of Plone (`DIFF_SKIP_KEYS`) and the
+    computed fields of the object, e.g. `SampleTypeTitle` and
+    `SampleTypeUID` of a sample. A computed field mirrors another field,
+    so it would report the change of that field a second and a third
+    time.
+
+    :param obj: Content object the snapshots belong to
+    :returns: Set of snapshot keys
+    """
+    keys = set(DIFF_SKIP_KEYS)
+    for name, field in api.get_fields(obj).items():
+        if getattr(field, "type", None) == "computed":
+            keys.add(name)
+    return keys
+
+
+def compare_snapshots(snapshot_a, snapshot_b, raw=False, skip=None):
     """Returns a diff of two given snapshots (dictionaries)
 
     `snapshot_a` holds the values *before* and `snapshot_b` the values *after*
@@ -369,6 +429,7 @@ def compare_snapshots(snapshot_a, snapshot_b, raw=False):
     :param snapshot_a: Snapshot with the values before the change
     :param snapshot_b: Snapshot with the values after the change
     :param raw: True to compare the raw values, e.g. UIDs
+    :param skip: Keys to leave out, see `get_diff_skip_keys`
     :returns: Dictionary of field/value pairs that differ
     """
     if not all(map(lambda x: isinstance(x, dict),
@@ -380,9 +441,10 @@ def compare_snapshots(snapshot_a, snapshot_b, raw=False):
     diffs = {}
     # iterate the union of keys so fields added or removed between the two
     # snapshots are reported as well
+    skip = skip or ()
     for key in set(snapshot_a) | set(snapshot_b):
         # skip fields starting with _ or __
-        if key.startswith("_"):
+        if key.startswith("_") or key in skip:
             continue
         value_a = snapshot_a.get(key)
         value_b = snapshot_b.get(key)
@@ -468,12 +530,57 @@ def _diff_lines(before, after, cache, indent=0):
     if before_seq is not None and after_seq is not None:
         return _sequence_diff_lines(before_seq, after_seq, cache, indent)
 
+    # text over several lines, e.g. an email body or the ID server values
+    if _is_multiline_text(before, after):
+        return _text_diff_lines(before, after, indent)
+
     # scalars (or a type change between a container and a scalar)
     before_str = _format_value(before, cache)
     after_str = _format_value(after, cache)
     if before_str == after_str:
         return []
     return [_diff_line("scalar", indent, before=before_str, after=after_str)]
+
+
+def _is_text(value):
+    """Checks if the value is a string or empty
+    """
+    return value in (None, "") or isinstance(value, six.string_types)
+
+
+def _is_multiline_text(before, after):
+    """Checks if both values are texts and one of them has several lines
+    """
+    if not (_is_text(before) and _is_text(after)):
+        return False
+    return any(u"\n" in api.safe_unicode(value or u"")
+               for value in (before, after))
+
+
+def _text_diff_lines(before, after, indent):
+    """Return the removed and added lines of two texts, in their order
+
+    Only the lines that changed are listed, so a changed sentence of an
+    email body does not repeat the whole text twice. A block of lines that
+    was replaced by as many lines shows each of them before and after.
+    """
+    old = api.safe_unicode(before or u"").splitlines()
+    new = api.safe_unicode(after or u"").splitlines()
+
+    lines = []
+    matcher = difflib.SequenceMatcher(None, old, new, autojunk=False)
+    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
+        if tag == "replace" and i2 - i1 == j2 - j1:
+            lines.extend(_diff_line("scalar", indent, before=a, after=b)
+                         for a, b in zip(old[i1:i2], new[j1:j2]))
+            continue
+        if tag in ("replace", "delete"):
+            lines.extend(_diff_line("removed", indent, value=line)
+                         for line in old[i1:i2])
+        if tag in ("replace", "insert"):
+            lines.extend(_diff_line("added", indent, value=line)
+                         for line in new[j1:j2])
+    return lines
 
 
 def _as_record(value):
@@ -520,8 +627,9 @@ def _record_diff_lines(before, after, cache, indent):
 
 def _sequence_diff_lines(before, after, cache, indent):
     """Return the diff lines for two sequences. Sequences of records (e.g.
-    DataGrid rows) are aligned by position and diffed row by row; plain value
-    sequences (e.g. UID references) are diffed element by element.
+    DataGrid rows) are aligned by their identity key, or by position when
+    they have none, and diffed row by row; plain value sequences (e.g. UID
+    references) are diffed element by element.
     """
     has_records = any(isinstance(x, dict) for x in before + after)
     if has_records:
@@ -544,29 +652,104 @@ def _values_diff_lines(before, after, cache, indent):
     return lines
 
 
-def _rows_diff_lines(before, after, cache, indent):
-    """Return the diff lines for two sequences of records, aligned by position
+def _row_identity_key(before, after):
+    """Return the key that identifies every row of both sequences, or None
+
+    The key has to be present and unique in each sequence, otherwise rows
+    cannot be matched by it.
     """
-    lines = []
+    rows = before + after
+    if not all(isinstance(row, dict) for row in rows):
+        return None
+    for key in ROW_IDENTITY_KEYS:
+        if not all(_is_identity(row.get(key)) for row in rows):
+            continue
+        if all(_is_unique(row.get(key) for row in seq)
+               for seq in (before, after)):
+            return key
+    return None
+
+
+def _is_identity(value):
+    """Checks if the value can identify a row: a string that is not empty
+    """
+    return bool(value) and isinstance(value, six.string_types)
+
+
+def _is_unique(values):
+    """Checks if the values contain no duplicates
+    """
+    values = list(values)
+    return len(values) == len(set(values))
+
+
+def _rows_by_key(before, after, key, cache):
+    """Pair the rows of two sequences by their identity key
+
+    Rows keep the order of the sequence after the change, rows that were
+    removed follow at the end. The label of a row is its identity, e.g. the
+    title of the service a UID points to.
+    """
+    old = dict((row[key], row) for row in before)
+    new = dict((row[key], row) for row in after)
+    order = [row[key] for row in after]
+    order.extend(row[key] for row in before if row[key] not in new)
+    for ident in order:
+        label = _format_value(ident, cache)
+        yield label, old.get(ident), new.get(ident)
+
+
+def _rows_by_position(before, after):
+    """Pair the rows of two sequences by their position
+    """
     for idx in range(max(len(before), len(after))):
-        row_before = before[idx] if idx < len(before) else None
-        row_after = after[idx] if idx < len(after) else None
         label = translate(
             _(u"Row ${num}", mapping={"num": idx + 1}), to_utf8=False)
+        row_before = before[idx] if idx < len(before) else None
+        row_after = after[idx] if idx < len(after) else None
+        yield label, row_before, row_after
+
+
+def _rows_diff_lines(before, after, cache, indent):
+    """Return the diff lines for two sequences of records
+
+    Rows with an identity key (see `ROW_IDENTITY_KEYS`) are matched by it,
+    so a row inserted in the middle does not shift every row below it onto
+    its neighbour. Rows without one are matched by position.
+    """
+    key = _row_identity_key(before, after)
+    if key:
+        pairs = _rows_by_key(before, after, key, cache)
+    else:
+        pairs = _rows_by_position(before, after)
+
+    lines = []
+    for label, row_before, row_after in pairs:
         if row_before is None:
-            lines.append(_diff_line(
-                "added", indent, label=label,
-                value=_summarize_record(row_after, cache)))
+            lines.append(_row_line("added", row_after, label, key, cache,
+                                   indent))
         elif row_after is None:
-            lines.append(_diff_line(
-                "removed", indent, label=label,
-                value=_summarize_record(row_before, cache)))
+            lines.append(_row_line("removed", row_before, label, key, cache,
+                                   indent))
         else:
             child = _diff_lines(row_before, row_after, cache, indent + 1)
             if child:
                 lines.append(_diff_line("group", indent, label=label))
                 lines.extend(child)
     return lines
+
+
+def _row_line(kind, row, label, key, cache, indent):
+    """Return the line of a row that was added or removed as a whole
+
+    One line with the non-empty values of the row. The identity key is left
+    out, it is the label already.
+    """
+    if isinstance(row, dict) and key:
+        row = dict((name, value) for name, value in row.items()
+                   if name != key)
+    return _diff_line(kind, indent, label=label,
+                      value=_summarize_record(row, cache))
 
 
 def _summarize_record(record, cache):
@@ -622,8 +805,19 @@ def _format_value(value, cache):
             return api.safe_unicode(value.replace(portal_path, "", 1))
         if api.is_uid(value):
             return _resolve_uid(value, cache)
+        if ISO_DATETIME.match(value):
+            return _format_datetime(value)
         return api.safe_unicode(value)
     return api.safe_unicode(str(value))
+
+
+def _format_datetime(value):
+    """Return a date and time of a snapshot in the localized long format
+    """
+    date = dtime.to_DT(value)
+    if not date:
+        return api.safe_unicode(value)
+    return api.safe_unicode(dtime.to_localized_time(date, long_format=True))
 
 
 def _resolve_uid(uid, cache):
