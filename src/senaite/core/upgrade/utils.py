@@ -486,13 +486,16 @@ def repair_uid_catalog_path(portal, catalog, path):
 
 
 def get_duplicate_uids(catalog):
-    """Return the UIDs that have more than one record in the uid_catalog
+    """Return the UIDs that have more than one record in the catalog
 
     Read from the `UID` index, so that no object has to be woken up.
 
-    :param catalog: the uid_catalog tool
-    :returns: list of (UID, paths) tuples
+    :param catalog: a catalog tool
+    :returns: list of (UID, paths) tuples, empty if the catalog has no `UID`
+              index
     """
+    if "UID" not in catalog.indexes():
+        return []
     index = catalog._catalog.getIndex("UID")
     duplicates = []
     for uid, rids in index._index.items():
