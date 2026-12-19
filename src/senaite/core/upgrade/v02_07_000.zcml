@@ -3,14 +3,20 @@
     xmlns:genericsetup="http://namespaces.zope.org/genericsetup">
 
   <genericsetup:upgradeStep
-      title="SENAITE.CORE 2.7.0: Rewrite the text indexes that hold byte strings"
+      title="SENAITE.CORE: Rewrite the text indexes that hold byte strings"
       description="The keys of a text index that holds byte strings are
                    rewritten as unicode, in place and without loading an
                    object. From there on the index no longer depends on the
                    content type behind it. The indexes the catalog keeps
-                   track of its objects with are left alone."
-      source="2778"
-      destination="2779"
+                   track of its objects with are left alone. Offered for
+                   every version and sorted in front, because the steps that
+                   migrate content reindex what they migrate and raise on an
+                   index that still holds non-ascii byte strings. The checker
+                   takes it off the list once every index is unicode."
+      source="*"
+      destination="*"
+      sortkey="-100"
+      checker=".v02_07_000.needs_unicode_indexes"
       handler=".v02_07_000.index_text_as_unicode"
       profile="senaite.core:default"/>
 

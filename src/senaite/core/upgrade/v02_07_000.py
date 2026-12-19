@@ -3923,7 +3923,24 @@ def take_laboratory_snapshot(tool):
     logger.info("Taking a snapshot of the Laboratory [DONE]")
 
 
-@upgradestep(product, version)
+def needs_unicode_indexes(tool):
+    """Whether a text index of a SENAITE catalog still holds byte strings
+
+    The checker of `index_text_as_unicode`: the step is offered while there
+    is something to rewrite and disappears from the list once there is not.
+
+    :param tool: the setup tool
+    :returns: True when the step has work to do
+    """
+    portal = api.get_portal()
+    for catalog in portal.objectValues():
+        if not ISenaiteCatalogObject.providedBy(catalog):
+            continue
+        if get_indexes_with_bytes(catalog):
+            return True
+    return False
+
+
 def index_text_as_unicode(tool):
     """Rewrite the keys of the text indexes that hold byte strings
 
@@ -3943,7 +3960,11 @@ def index_text_as_unicode(tool):
 
     This has to run before the steps that migrate content to Dexterity.
     They reindex what they migrate, and an index that still holds non-ascii
-    byte strings raises there, not here.
+    byte strings raises there, not here. It is therefore registered for
+    every version, with a sortkey that puts it in front, and a checker that
+    takes it off the list once every index is unicode. Pinning it to a
+    version would leave out the sites that are already past it, and those
+    are the ones that need it.
     """
     portal = api.get_portal()
     for catalog in portal.objectValues():
