@@ -456,3 +456,25 @@ is also not displayed:
 
     >>> IAuditable.providedBy(sample)
     False
+
+
+Laboratory
+..........
+
+The laboratory is a single content object in the setup, not a folder, and
+keeps an audit log like every other content object:
+
+    >>> laboratory = setup.laboratory
+    >>> supports_snapshots(laboratory)
+    True
+
+A modification takes a snapshot:
+
+    >>> register_event_subscribers()
+    >>> count = get_snapshot_count(laboratory)
+    >>> laboratory.title = u"SENAITE Test Lab"
+    >>> modified(laboratory)
+    >>> get_snapshot_count(laboratory) > count
+    True
+
+    >>> unregister_event_subscribers()
