@@ -7,9 +7,20 @@
       description="Add the registry record senaite.timezone and set it to
                    the timezone of the server, if the TZ variable of its
                    environment holds a known timezone"
+      source="2778"
+      destination="2779"
+      handler=".v02_07_000.add_timezone_registry_record"
+      profile="senaite.core:default"/>
+
+  <genericsetup:upgradeStep
+      title="SENAITE.CORE 2.7.0: Take a snapshot of the Laboratory"
+      description="The Dexterity Laboratory took no snapshots, and the ones
+                   copied from the AT Laboratory carry the field names of AT.
+                   A snapshot of the current state is the base the next edit
+                   is compared against in the audit log."
       source="2777"
       destination="2778"
-      handler=".v02_07_000.add_timezone_registry_record"
+      handler=".v02_07_000.take_laboratory_snapshot"
       profile="senaite.core:default"/>
 
   <genericsetup:upgradeStep

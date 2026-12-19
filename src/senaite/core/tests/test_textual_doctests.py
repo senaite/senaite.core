@@ -28,8 +28,11 @@ from senaite.core.config import PROJECTNAME
 from senaite.core.tests.base import BaseTestCase
 from Testing import ZopeTestCase as ztc
 
-rst_filenames = [f for f in resource_listdir(PROJECTNAME, "tests/doctests")
-                 if f.endswith(".rst")]
+# NOTE: The order of the directory listing depends on the file system. Sort
+#       the files to run the doctests in the same order on every system.
+rst_filenames = sorted(
+    f for f in resource_listdir(PROJECTNAME, "tests/doctests")
+    if f.endswith(".rst"))
 
 doctests = [join("doctests", filename) for filename in rst_filenames]
 
