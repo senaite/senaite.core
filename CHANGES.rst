@@ -5,7 +5,9 @@ Changelog
 ------------------
 
 - #3122 Fix the offset to UTC of dates in named and half-hour timezones
+- #3121 Run the doctests in a fixed order
 - #3120 Add a doctest for the timezone handling
+- #3119 Fix the analyst reassignment in the worksheets listing
 - #3113 List sample partitions always under their primary sample
 - #3117 Fix the default results range of an analysis never found on its sample
 - #3112 Commit each upgrade step and stop at the first failing one
