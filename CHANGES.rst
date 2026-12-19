@@ -4,6 +4,7 @@ Changelog
 2.7.0 (unreleased)
 ------------------
 
+- #3128 Fix moved Archetypes objects left with two records in the UID catalog
 - #3127 Keep an audit log of the Laboratory
 - #3121 Run the doctests in a fixed order
 - #3120 Add a doctest for the timezone handling
