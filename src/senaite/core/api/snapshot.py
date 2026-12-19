@@ -69,8 +69,12 @@ DIFF_SKIP_KEYS = (
     "rights",
     "subject",
     "subjects",
-    # the counters of the ID server, read from its storage when a snapshot
-    # of the setup is taken: a state, not a setting
+)
+
+# Keys that are no field of the object at all. The counters of the ID
+# server are read from its storage when a snapshot of the setup is taken:
+# a state, not a setting.
+DIFF_SKIP_STATE_KEYS = (
     "IDServerValues",
 )
 
@@ -401,20 +405,44 @@ def resume_snapshots_for(obj):
         pass
 
 
+def is_plone_metadata(field):
+    """Returns whether the field is one of the default metadata of Plone
+
+    :param field: Field of a content object
+    :returns: True when the field comes from Plone
+    """
+    if getattr(field, "isMetadata", False):
+        # metadata schema of Archetypes
+        return True
+    interface = getattr(field, "interface", None)
+    module = getattr(interface, "__module__", "")
+    return module.startswith("plone.")
+
+
 def get_diff_skip_keys(obj):
     """Returns the snapshot keys to leave out of a diff of the object
 
-    These are the default metadata of Plone (`DIFF_SKIP_KEYS`) and the
-    computed fields of the object, e.g. `SampleTypeTitle` and
-    `SampleTypeUID` of a sample. A computed field mirrors another field,
-    so it would report the change of that field a second and a third
-    time.
+    These are the default metadata of Plone (`DIFF_SKIP_KEYS`), the keys
+    that are no field at all (`DIFF_SKIP_STATE_KEYS`) and the computed
+    fields of the object, e.g. `SampleTypeTitle` and `SampleTypeUID` of a
+    sample. A computed field mirrors another field, so it would report the
+    change of that field a second and a third time.
+
+    A name of `DIFF_SKIP_KEYS` only counts when the field behind it is the
+    one of Plone. A type is free to bring a field of its own under such a
+    name, e.g. `location` of a sample point, and a change of that one
+    belongs in the diff.
 
     :param obj: Content object the snapshots belong to
     :returns: Set of snapshot keys
     """
-    keys = set(DIFF_SKIP_KEYS)
-    for name, field in api.get_fields(obj).items():
+    fields = api.get_fields(obj)
+    keys = set(DIFF_SKIP_STATE_KEYS)
+    for name in DIFF_SKIP_KEYS:
+        field = fields.get(name)
+        if field is None or is_plone_metadata(field):
+            keys.add(name)
+    for name, field in fields.items():
         if getattr(field, "type", None) == "computed":
             keys.add(name)
     return keys

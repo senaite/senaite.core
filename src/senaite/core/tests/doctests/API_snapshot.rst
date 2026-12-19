@@ -371,6 +371,18 @@ snapshot of the setup is taken, not a setting, and left out as well:
    >>> "SampleType" in skip
    False
 
+A name of that list only counts when the field behind it is the one of
+Plone. A sample point brings a `location` field of its own, and a change
+of that one belongs in the audit log:
+
+   >>> samplepoint = api.create(
+   ...     setup.samplepoints, "SamplePoint", title="Well")
+   >>> "location" in get_diff_skip_keys(samplepoint)
+   False
+
+   >>> "location" in get_diff_skip_keys(sample)
+   True
+
 The creation and the modification date stay in the diff:
 
    >>> "creation_date" in skip, "modification_date" in skip
