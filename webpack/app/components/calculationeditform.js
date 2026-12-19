@@ -123,6 +123,10 @@ class CalculationEditForm {
      * Maybe it would be better to react on the `input` event or do this in a mutation observer
      */
     wrapRawTestInput(parent) {
+        // Take the keywords the server rendered into the input, while the
+        // native getter still answers. Without them, initialize() would see
+        // no keywords and remove the rows of the saved test parameters.
+        parent.rawTestValue = this.rawTestInput.value;
         const nativeSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
         Object.defineProperty(this.rawTestInput, "value", {
             set: function(newValue) {
