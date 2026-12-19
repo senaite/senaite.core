@@ -3950,7 +3950,6 @@ def take_laboratory_snapshot(tool):
     logger.info("Taking a snapshot of the Laboratory [DONE]")
 
 
-@upgradestep(product, version)
 def remove_duplicate_uid_catalog_records(tool):
     """Remove the records of a UID in the uid_catalog that do not point to
     its object
