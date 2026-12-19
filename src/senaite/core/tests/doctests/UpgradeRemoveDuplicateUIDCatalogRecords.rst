@@ -86,6 +86,19 @@ The other client has two records, but none points to it:
     >>> len(uid_catalog_paths(other_uid))
     2
 
+A third client has its second record under a path that leads to a client of
+its own now. A catalog has a single record per path, so that client has none
+left:
+
+    >>> third = api.create(clients, "Client", title="Third Client")
+    >>> squatter = api.create(clients, "Client", title="Squatter Client")
+    >>> third_uid = api.get_uid(third)
+    >>> squatter_uid = api.get_uid(squatter)
+    >>> squatter_path = api.get_uid_catalog_path(squatter)
+    >>> uid_catalog.catalog_object(third, squatter_path)
+    >>> len(uid_catalog_paths(third_uid)), uid_catalog_paths(squatter_uid)
+    (2, [])
+
 The step keeps the record that points to the object, whoever runs the
 upgrade:
 
@@ -101,6 +114,14 @@ upgrade:
     True
     >>> api.get_object_by_uid(department_uid) == department
     True
+
+The record of the third client that points to the other client is removed
+as well, with a warning. The other client is not cataloged again:
+
+    >>> uid_catalog_paths(third_uid) == [api.get_uid_catalog_path(third)]
+    True
+    >>> uid_catalog_paths(squatter_uid)
+    []
 
 Records are not removed when there is none to keep:
 
