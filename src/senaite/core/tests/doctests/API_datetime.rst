@@ -459,6 +459,64 @@ Get the default timezone from the system
     'CET'
 
 
+Get the timezone of the laboratory
+..................................
+
+The timezone of the laboratory is kept in the registry record
+`senaite.timezone`. No timezone is set by default:
+
+    >>> from plone.registry.interfaces import IRegistry
+    >>> from zope.component import getUtility
+
+    >>> registry = getUtility(IRegistry)
+    >>> registry["senaite.timezone"] is None
+    True
+
+    >>> dtime.get_registry_timezone() is None
+    True
+
+The timezone of the system is returned in this case:
+
+    >>> dtime.get_os_timezone()
+    'CET'
+
+    >>> dtime.get_default_timezone()
+    'CET'
+
+The timezone of the registry is returned when it is set, no matter what the
+timezone of the system is:
+
+    >>> registry["senaite.timezone"] = "Asia/Kolkata"
+
+    >>> dtime.get_registry_timezone()
+    'Asia/Kolkata'
+
+    >>> dtime.get_default_timezone()
+    'Asia/Kolkata'
+
+    >>> os.environ["TZ"] = "Europe/Berlin"
+    >>> dtime.get_os_timezone()
+    'Europe/Berlin'
+
+    >>> dtime.get_default_timezone()
+    'Asia/Kolkata'
+
+Only the names of known timezones can be set:
+
+    >>> registry["senaite.timezone"] = "Middle/Earth"
+    Traceback (most recent call last):
+    ...
+    ConstraintNotSatisfied: ...
+
+Remove the timezone again:
+
+    >>> registry["senaite.timezone"] = None
+    >>> os.environ["TZ"] = ""
+
+    >>> dtime.get_default_timezone()
+    'CET'
+
+
 Convert date to timezone
 ........................
 
