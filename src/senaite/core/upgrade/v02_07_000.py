@@ -3983,8 +3983,7 @@ def remove_duplicate_uid_catalog_records(tool):
 
     removed = 0
     for uid, paths in duplicates:
-        removed += len(remove_duplicate_uid_catalog_records_of(
-            portal, catalog, uid, paths))
+        removed += len(remove_duplicate_uid_catalog_records_of(uid, paths))
 
     logger.info("Removing duplicate uid_catalog records: %s removed [DONE]"
                 % removed)

@@ -507,19 +507,18 @@ def get_duplicate_uids(catalog):
     return duplicates
 
 
-def remove_duplicate_uid_catalog_records_of(portal, catalog, uid, paths):
+def remove_duplicate_uid_catalog_records_of(uid, paths):
     """Keep the record of the UID whose path points to its object
-    and remove the others
+    and remove the others from the uid_catalog
 
     Nothing is removed when no path points to the object, there is no
     record to keep then.
 
-    :param portal: the portal object
-    :param catalog: the uid_catalog tool
     :param uid: the UID with more than one record
-    :param paths: the paths of its records
+    :param paths: the paths of its records in the uid_catalog
     :returns: the paths removed
     """
+    portal = api.get_portal()
     keep = []
     for path in paths:
         obj = resolve_uid_catalog_path(portal, path)
@@ -534,6 +533,7 @@ def remove_duplicate_uid_catalog_records_of(portal, catalog, uid, paths):
         return []
 
     removed = [path for path in paths if path not in keep]
+    catalog = api.get_tool("uid_catalog")
     for path in removed:
         catalog.uncatalog_object(path)
         logger.info("Removed duplicate uid_catalog record '%s' of %s"
