@@ -68,5 +68,5 @@ The step refreshes the samples without a value, whoever runs the upgrade:
     >>> add_sample_analyses_keywords_metadata(portal.portal_setup)
 
     >>> brain = catalog.unrestrictedSearchResults(UID=api.get_uid(sample))[0]
-    >>> sorted(brain.getAnalysesKeywords)
+    >>> sorted(map(str, brain.getAnalysesKeywords))
     ['Cu', 'Fe']

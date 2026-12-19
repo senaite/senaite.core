@@ -177,7 +177,7 @@ Search for global contacts:
     >>> brains = api.search({"portal_type": "Contact", "path": {"query": "/".join(contacts_folder.getPhysicalPath())}}, CONTACT_CATALOG)
     >>> len(brains)
     2
-    >>> sorted([b.getFullname for b in brains])
+    >>> sorted([str(b.getFullname) for b in brains])
     ['Lab Manager', 'Quality Manager']
 
 Search for contacts of a specific client:
@@ -185,14 +185,14 @@ Search for contacts of a specific client:
     >>> brains = api.search({"portal_type": "Contact", "path": {"query": "/".join(client1.getPhysicalPath())}}, CONTACT_CATALOG)
     >>> len(brains)
     1
-    >>> brains[0].getFullname
-    'Jordi Puiggene'
+    >>> print(brains[0].getFullname)
+    Jordi Puiggene
 
     >>> brains = api.search({"portal_type": "Contact", "path": {"query": "/".join(client2.getPhysicalPath())}}, CONTACT_CATALOG)
     >>> len(brains)
     1
-    >>> brains[0].getFullname
-    'Ramon Bartl'
+    >>> print(brains[0].getFullname)
+    Ramon Bartl
 
 
 Contact Listing View
