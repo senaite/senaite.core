@@ -624,3 +624,25 @@ Text after a data URI stays as it is:
    >>> data = shorten_data_uris({"Body": logo + "== and more text"})
    >>> str(data["Body"])
    'data:image/png;base64,... (3 KB) and more text'
+
+
+Laboratory
+..........
+
+The laboratory is a single content object in the setup, not a folder, and
+keeps an audit log like every other content object:
+
+    >>> laboratory = setup.laboratory
+    >>> supports_snapshots(laboratory)
+    True
+
+A modification takes a snapshot:
+
+    >>> register_event_subscribers()
+    >>> count = get_snapshot_count(laboratory)
+    >>> laboratory.title = u"SENAITE Test Lab"
+    >>> modified(laboratory)
+    >>> get_snapshot_count(laboratory) > count
+    True
+
+    >>> unregister_event_subscribers()
