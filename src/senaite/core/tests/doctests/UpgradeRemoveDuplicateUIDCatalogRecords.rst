@@ -22,6 +22,7 @@ Needed Imports:
     >>> from plone.app.testing import TEST_USER_ID
     >>> from plone.app.testing import logout
     >>> from plone.app.testing import setRoles
+    >>> from senaite.core.upgrade.utils import get_duplicate_uids
     >>> from senaite.core.upgrade.v02_07_000 import remove_duplicate_uid_catalog_records
 
 Variables:
@@ -57,12 +58,11 @@ Two clients, both Archetypes objects, and a department, a Dexterity one:
     >>> other_uid = api.get_uid(other)
     >>> department_uid = api.get_uid(department)
 
-Without duplicates there are as many UIDs as records, and the step is done
+Without duplicates there are as many UIDs as records, and none is found
 without walking the index:
 
-    >>> uid_index = uid_catalog._catalog.getIndex("UID")
-    >>> len(uid_index) == len(uid_catalog._catalog)
-    True
+    >>> get_duplicate_uids(uid_catalog)
+    []
 
 
 Removing the duplicate records

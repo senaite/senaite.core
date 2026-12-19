@@ -496,6 +496,10 @@ def get_duplicate_uids(catalog):
     if "UID" not in catalog.indexes():
         return []
     index = catalog._catalog.getIndex("UID")
+    # as many UIDs as records: no UID has a second one. Both are counted
+    # by the catalog, so the index is not walked then
+    if len(index) == len(catalog._catalog):
+        return []
     # a single record is stored as an int, several as a set
     return [uid for uid, rids in index._index.items()
             if not isinstance(rids, int)]
@@ -518,7 +522,7 @@ def remove_duplicate_uid_catalog_records_of(uid):
         # a single record, or none: nothing to choose from
         return []
 
-    keep = []
+    keep = None
     for path in paths:
         obj = resolve_uid_catalog_path(portal, path)
         if obj is None:
@@ -530,14 +534,14 @@ def remove_duplicate_uid_catalog_records_of(uid):
                                              api.get_uid(obj)))
             continue
         if api.get_uid_catalog_path(obj) == path:
-            keep.append(path)
+            keep = path
 
-    if not keep:
+    if keep is None:
         logger.warn("No record of %s points to its object, kept all: %s"
                     % (uid, ", ".join(paths)))
         return []
 
-    removed = [path for path in paths if path not in keep]
+    removed = [path for path in paths if path != keep]
     for path in removed:
         catalog.uncatalog_object(path)
         logger.info("Removed duplicate uid_catalog record '%s' of %s"

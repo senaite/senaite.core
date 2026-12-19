@@ -3966,18 +3966,8 @@ def remove_duplicate_uid_catalog_records(tool):
     """
     logger.info("Removing duplicate uid_catalog records ...")
 
-    catalog = api.get_tool("uid_catalog")
-
-    # As many UIDs as records means no UID has a second record. Both counts
-    # are kept by the catalog, so a database without duplicates is done
-    # here without walking the index
-    index = catalog._catalog.getIndex("UID")
-    if len(index) == len(catalog._catalog):
-        logger.info("No duplicate uid_catalog records [SKIP]")
-        return
-
     # take a snapshot, the catalog is modified while repairing
-    duplicates = get_duplicate_uids(catalog)
+    duplicates = get_duplicate_uids(api.get_tool("uid_catalog"))
     logger.info("Found %s UIDs with more than one record" % len(duplicates))
 
     removed = 0
