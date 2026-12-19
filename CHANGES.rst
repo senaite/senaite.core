@@ -4,7 +4,7 @@ Changelog
 2.7.0 (unreleased)
 ------------------
 
-- #XXXX Run the tests of senaite.storage against the core under test in CI
+- #3129 Run the tests of senaite.storage against the core under test in CI
 - #3127 Keep an audit log of the Laboratory
 - #3121 Run the doctests in a fixed order
 - #3120 Add a doctest for the timezone handling
