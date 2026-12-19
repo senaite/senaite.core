@@ -4,6 +4,7 @@ Changelog
 2.7.0 (unreleased)
 ------------------
 
+- #3120 Add a doctest for the timezone handling
 - #3119 Fix the analyst reassignment in the worksheets listing
 - #3113 List sample partitions always under their primary sample
 - #3117 Fix the default results range of an analysis never found on its sample
