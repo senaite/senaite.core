@@ -3904,14 +3904,16 @@ def index_text_as_unicode(tool):
 
     The documents are in the index already, so the keys are rewritten in
     place, without loading a single object. From there on the index is
-    unicode and stays that way, see `senaite.core.catalog.indexable`. Until
-    a catalog is through here its indexes keep working as they are.
+    unicode and stays that way, see `senaite.core.catalog.indexable`.
 
-    Rewritten are the indexes that hold a byte string with a non-ASCII
-    character, and the ones that hold both types: there the smallest key
-    decides what goes in next, and the first value with an umlaut then
-    lands on the wrong side. An index whose byte strings are plain ascii
-    compares cleanly with unicode and is left alone.
+    Every text index that still holds a byte string is rewritten, the plain
+    ascii ones included: the wrapper hands out unicode from now on, so an
+    index left as byte strings would raise on the first value with an
+    umlaut.
+
+    This has to run before the steps that migrate content to Dexterity.
+    They reindex what they migrate, and an index that still holds non-ascii
+    byte strings raises there, not here.
     """
     portal = api.get_portal()
     for catalog in portal.objectValues():
@@ -3932,8 +3934,11 @@ def get_indexes_with_bytes(catalog):
     Two of them are not: an index that holds a byte string with a non-ASCII
     character, which raises today, and one that holds both types, where the
     first value with an umlaut lands on the wrong side of the comparison.
-    An index whose byte strings are all plain ascii keeps working as it is,
-    and rewriting it would mean writing a big BTree for nothing.
+    Every index that still holds a byte string is rewritten, the plain ascii
+    ones included. Leaving those alone looks cheaper and is a trap: the
+    wrapper of `senaite.core.catalog.indexable` hands out unicode, so the
+    first value with an umlaut would meet ascii byte strings in the BTree
+    and raise.
 
     The ones the catalog keeps track of its objects with are left out, their
     type is not ours to change. They are the same ones the wrapper of
@@ -3948,28 +3953,18 @@ def get_indexes_with_bytes(catalog):
             continue
         if index.__class__.__name__ not in TEXT_INDEX_TYPES:
             continue
-        if has_unsafe_keys(index):
+        if has_bytes_keys(index):
             indexes.append(index.getId())
     return indexes
 
 
-def has_unsafe_keys(index):
-    """Whether the keys of the index are not safe to compare
+def has_bytes_keys(index):
+    """Whether any key of the index is a byte string
 
     :param index: the index to look at
     :returns: True when the index has to be rewritten
     """
-    bytes_keys = False
-    unicode_keys = False
     for key in getattr(index, "_index", {}).keys():
         if isinstance(key, bytes):
-            bytes_keys = True
-            try:
-                key.decode("ascii")
-            except UnicodeDecodeError:
-                return True
-        elif isinstance(key, six.text_type):
-            unicode_keys = True
-        if bytes_keys and unicode_keys:
             return True
     return False
