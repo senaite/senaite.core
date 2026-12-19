@@ -185,14 +185,14 @@ Search for contacts of a specific client:
     >>> brains = api.search({"portal_type": "Contact", "path": {"query": "/".join(client1.getPhysicalPath())}}, CONTACT_CATALOG)
     >>> len(brains)
     1
-    >>> print(brains[0].getFullname)
-    Jordi Puiggene
+    >>> str(brains[0].getFullname)
+    'Jordi Puiggene'
 
     >>> brains = api.search({"portal_type": "Contact", "path": {"query": "/".join(client2.getPhysicalPath())}}, CONTACT_CATALOG)
     >>> len(brains)
     1
-    >>> print(brains[0].getFullname)
-    Ramon Bartl
+    >>> str(brains[0].getFullname)
+    'Ramon Bartl'
 
 
 Contact Listing View

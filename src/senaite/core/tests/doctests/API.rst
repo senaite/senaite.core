@@ -91,8 +91,8 @@ Created objects are properly indexed::
     >>> uid = api.get_uid(service)
     >>> catalog = api.get_tool("senaite_catalog_setup")
     >>> brains = catalog(portal_type="AnalysisService", UID=uid)
-    >>> print(brains[0].getKeyword)
-    DUM
+    >>> str(brains[0].getKeyword)
+    'DUM'
 
 The core's ``IAfterAPICreatedObjectEvent`` is fired after a DX content is
 created via ``api.create()``. This event is useful for subscribers that need to
@@ -896,8 +896,8 @@ raising an `Unauthorized` error::
     >>> uid_brain == uid_obj
     True
 
-    >>> print(api.safe_getattr(brain, "review_state"))
-    active
+    >>> str(api.safe_getattr(brain, "review_state"))
+    'active'
 
     >>> api.safe_getattr(brain, "NONEXISTING")
     Traceback (most recent call last):
@@ -965,8 +965,8 @@ This function returns the state of a given object::
 
 It is also able to return the state from a brain without waking it up::
 
-    >>> print(api.get_workflow_status_of(brain))
-    active
+    >>> str(api.get_workflow_status_of(brain))
+    'active'
 
 It is also capable to get the state of another state variable::
 
@@ -2733,8 +2733,8 @@ columns they do not have:
     >>> contact.setFirstname("Super")
     >>> api.reindex(contact, idxs=["getFullname", "getKeyword"],
     ...             cols=["getFullname", "getKeyword"])
-    >>> print(get_brain(contact, CONTACT_CATALOG).getFullname)
-    Super Mohale
+    >>> str(get_brain(contact, CONTACT_CATALOG).getFullname)
+    'Super Mohale'
 
 When no indexes are specified, but the columns are, all the indexes are
 reindexed and only the columns passed-in are recomputed:
@@ -2786,8 +2786,8 @@ A single name can be passed-in for both the indexes and the columns:
     >>> len(api.get_tool(SETUP_CATALOG)(getKeyword="Sn"))
     1
 
-    >>> print(get_brain(copper, SETUP_CATALOG).getKeyword)
-    Sn
+    >>> str(get_brain(copper, SETUP_CATALOG).getKeyword)
+    'Sn'
 
 The object is catalogued directly when the indexes or the columns are
 restricted, so the utilities of the indexing queue are not notified. Let's
