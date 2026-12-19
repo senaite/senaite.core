@@ -4,6 +4,7 @@ Changelog
 2.7.0 (unreleased)
 ------------------
 
+- #3125 Add a control panel for the timezone of the laboratory
 - #3123 Add the registry record for the timezone of the laboratory
 - #3127 Keep an audit log of the Laboratory
 - #3121 Run the doctests in a fixed order

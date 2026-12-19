@@ -3,6 +3,15 @@
     xmlns:genericsetup="http://namespaces.zope.org/genericsetup">
 
   <genericsetup:upgradeStep
+      title="SENAITE.CORE 2.7.0: Add the timezone control panel"
+      description="Add the control panel to set the timezone of the
+                   laboratory to the site setup"
+      source="2778"
+      destination="2779"
+      handler=".v02_07_000.import_controlpanel"
+      profile="senaite.core:default"/>
+
+  <genericsetup:upgradeStep
       title="SENAITE.CORE 2.7.0: Add the timezone of the laboratory"
       description="Add the registry record senaite.timezone and set it to
                    the timezone of the server, if the TZ variable of its

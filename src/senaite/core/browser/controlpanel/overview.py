@@ -23,6 +23,7 @@ from bika.lims import api
 from Products.CMFPlone.controlpanel.browser.overview import \
     OverviewControlPanel as Base
 from Products.Five.browser.pagetemplatefile import ViewPageTemplateFile
+from senaite.core.api import dtime
 
 CORE_PACKAGE = "senaite.core"
 PACKAGE_PREFIX = "senaite."
@@ -46,6 +47,7 @@ ICONS = {
     "plone.app.registry": "sliders",
     "senaite.app.spotlight": "magnifying-glass",
     "senaite.core.registry": "gears",
+    "senaite.core.timezone": "earth-europe",
     "senaite.impress": "print",
     "senaite.storage": "box-archive",
 }
@@ -72,6 +74,11 @@ def sort_key(dist):
 
 class OverviewControlPanel(Base):
     template = ViewPageTemplateFile("templates/overview.pt")
+
+    def timezone_warning(self):
+        """Returns true if no timezone is set for the laboratory
+        """
+        return dtime.get_registry_timezone() is None
 
     def icon_for(self, action):
         """Returns the icon CSS classes for the control panel action
