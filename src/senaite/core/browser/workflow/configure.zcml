@@ -26,7 +26,7 @@
     <!-- Worksheet: "reassign" analyst -->
     <adapter
         name="workflow_action_reassign"
-        for="senaite.core.interfaces.IWorksheet
+        for="senaite.core.interfaces.IWorksheets
              zope.publisher.interfaces.browser.IBrowserRequest"
         factory=".worksheet.WorkflowActionReassignAdapter"
         provides="bika.lims.interfaces.IWorkflowActionAdapter"
