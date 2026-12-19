@@ -485,6 +485,59 @@ def repair_uid_catalog_path(portal, catalog, path):
     logger.info("Re-cataloged '%s' as '%s'" % (path, target))
 
 
+def get_duplicate_uids(catalog):
+    """Return the UIDs that have more than one record in the uid_catalog
+
+    Read from the `UID` index, so that no object has to be woken up.
+
+    :param catalog: the uid_catalog tool
+    :returns: list of (UID, paths) tuples
+    """
+    index = catalog._catalog.getIndex("UID")
+    duplicates = []
+    for uid, rids in index._index.items():
+        # a single record is stored as an int, several as a set
+        if isinstance(rids, int):
+            continue
+        paths = [catalog.getpath(rid) for rid in rids]
+        duplicates.append((uid, paths))
+    return duplicates
+
+
+def remove_duplicate_uid_catalog_records_of(portal, catalog, uid, paths):
+    """Keep the record of the UID whose path points to its object
+    and remove the others
+
+    Nothing is removed when no path points to the object, there is no
+    record to keep then.
+
+    :param portal: the portal object
+    :param catalog: the uid_catalog tool
+    :param uid: the UID with more than one record
+    :param paths: the paths of its records
+    :returns: the paths removed
+    """
+    keep = []
+    for path in paths:
+        obj = resolve_uid_catalog_path(portal, path)
+        if obj is None or api.get_uid(obj) != uid:
+            continue
+        if api.get_uid_catalog_path(obj) == path:
+            keep.append(path)
+
+    if not keep:
+        logger.warn("No record of %s points to its object, kept all: %s"
+                    % (uid, ", ".join(paths)))
+        return []
+
+    removed = [path for path in paths if path not in keep]
+    for path in removed:
+        catalog.uncatalog_object(path)
+        logger.info("Removed duplicate uid_catalog record '%s' of %s"
+                    % (path, uid))
+    return removed
+
+
 def get_catalog_uids(catalog):
     """Return the UIDs of the records of a catalog
 

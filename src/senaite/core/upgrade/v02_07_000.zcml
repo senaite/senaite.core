@@ -3,6 +3,17 @@
     xmlns:genericsetup="http://namespaces.zope.org/genericsetup">
 
   <genericsetup:upgradeStep
+      title="SENAITE.CORE 2.7.0: Remove duplicate uid_catalog records"
+      description="An Archetypes object moved into a container with a
+                   temporary id kept a second record under the temporary
+                   path, and was no longer found by its UID. Keep the
+                   record that points to the object, remove the others."
+      source="2778"
+      destination="2779"
+      handler=".v02_07_000.remove_duplicate_uid_catalog_records"
+      profile="senaite.core:default"/>
+
+  <genericsetup:upgradeStep
       title="SENAITE.CORE 2.7.0: Take a snapshot of the Laboratory"
       description="The Dexterity Laboratory took no snapshots, and the ones
                    copied from the AT Laboratory carry the field names of AT.
