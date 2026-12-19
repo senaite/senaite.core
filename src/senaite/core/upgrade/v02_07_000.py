@@ -87,6 +87,8 @@ from senaite.core.setuphandlers import add_catalog_column
 from senaite.core.setuphandlers import add_catalog_index
 from senaite.core.setuphandlers import add_dexterity_items
 from senaite.core.setuphandlers import setup_core_catalogs
+from senaite.core.subscribers.auditlog import \
+    reindex_object as reindex_auditlog_object
 from senaite.core.upgrade import upgradestep
 from senaite.core.upgrade.utils import UpgradeUtils
 from senaite.core.upgrade.utils import blob_to_named_file
@@ -3891,6 +3893,34 @@ def reindex_setup_searchable_text(tool):
     logger.info("Reindexing the searchable text of the setup items ...")
     reindex_index(SETUP_CATALOG, "listing_searchable_text")
     logger.info("Reindexing the searchable text of the setup items [DONE]")
+
+
+def take_laboratory_snapshot(tool):
+    """Take a snapshot of the Laboratory as the base of its audit log
+
+    The Dexterity Laboratory took no snapshots, and the ones copied from the
+    AT Laboratory carry the field names of AT, e.g. `LabURL` for `lab_url`.
+    Without a snapshot of the current state, the first edit would show no
+    diff at all, or every field twice against the AT names. A Laboratory
+    whose last snapshot has the Dexterity fields already is left alone.
+    """
+    logger.info("Taking a snapshot of the Laboratory ...")
+    brains = api.search({"portal_type": "Laboratory"}, SETUP_CATALOG)
+    if not brains:
+        logger.warning("No Laboratory found, skipping the snapshot")
+        return
+    laboratory = api.get_object(brains[0])
+    if api.is_at_content(laboratory):
+        logger.warning("Laboratory is not migrated to Dexterity, skipping")
+        return
+    last = snap_api.get_last_snapshot(laboratory)
+    if last and "lab_url" in last:
+        logger.info("Laboratory has a Dexterity snapshot already")
+        return
+    snap_api.take_snapshot(
+        laboratory, comments="Base of the audit log of the Laboratory")
+    reindex_auditlog_object(laboratory)
+    logger.info("Taking a snapshot of the Laboratory [DONE]")
 
 
 @upgradestep(product, version)

@@ -5,6 +5,7 @@ Changelog
 ------------------
 
 - #3124 Keep the keys of a text index of a catalog in one string type
+- #3127 Keep an audit log of the Laboratory
 - #3121 Run the doctests in a fixed order
 - #3120 Add a doctest for the timezone handling
 - #3119 Fix the analyst reassignment in the worksheets listing
