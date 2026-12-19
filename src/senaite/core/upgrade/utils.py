@@ -514,6 +514,10 @@ def remove_duplicate_uid_catalog_records_of(uid):
     portal = api.get_portal()
     catalog = api.get_tool("uid_catalog")
     paths = [brain.getPath() for brain in catalog(UID=uid)]
+    if len(paths) < 2:
+        # a single record, or none: nothing to choose from
+        return []
+
     keep = []
     for path in paths:
         obj = resolve_uid_catalog_path(portal, path)
