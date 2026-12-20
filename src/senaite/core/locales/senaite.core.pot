@@ -12274,8 +12274,8 @@ msgstr ""
 msgid "validator_referencesample_id_invalid"
 msgstr ""
 
-#. Default: "The Upper Limit of Quantification (LLOQ) cannot be greater than the Upper Limit of Detection (ULOD)."
-#: bika/lims/validators.py:1547
+#. Default: "The Upper Limit of Quantification (ULOQ) cannot be greater than the Upper Limit of Detection (ULOD)."
+#: bika/lims/validators.py:1630
 msgid "validator_uloq_above_ulod"
 msgstr ""
 
