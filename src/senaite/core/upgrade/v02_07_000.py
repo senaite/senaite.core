@@ -67,6 +67,8 @@ from senaite.core.catalog import REPORT_CATALOG
 from senaite.core.catalog import SAMPLE_CATALOG
 from senaite.core.catalog.indexable import STRUCTURAL_NAMES
 from senaite.core.catalog.indexable import TEXT_INDEX_TYPES
+from senaite.core.catalog.indexable import has_unicode_indexes
+from senaite.core.catalog.indexable import set_unicode_indexes
 from senaite.core.catalog import SETUP_CATALOG
 from senaite.core.catalog import WORKSHEET_CATALOG
 from senaite.core.catalog.analysis_catalog import INDEXES as ANALYSIS_INDEXES
@@ -115,9 +117,6 @@ from zope.interface import noLongerProvides
 
 version = "2.7.0"  # Remember version number in metadata.xml and setup.py
 profile = "profile-{0}:default".format(product)
-
-# Mark on the portal that the text indexes were rewritten to unicode
-UNICODE_INDEXES_KEY = "senaite.core.upgrade.unicode_indexes"
 
 # Single valued reference sub-fields of a partition record,
 # which are stored as a list of one UID
@@ -3956,8 +3955,7 @@ def index_text_as_unicode(tool):
     away where that mark is set.
     """
     portal = api.get_portal()
-    annotations = IAnnotations(portal)
-    if annotations.get(UNICODE_INDEXES_KEY, False):
+    if has_unicode_indexes(portal):
         logger.info("Text indexes are unicode already, skipping")
         return
     for catalog in portal.objectValues():
@@ -3969,7 +3967,7 @@ def index_text_as_unicode(tool):
             keys = convert_index_keys_to_unicode(catalog, index)
             logger.info("Rewriting the keys of %s of %s: %s keys [DONE]" % (
                 index, catalog.getId(), keys))
-    annotations[UNICODE_INDEXES_KEY] = True
+    set_unicode_indexes(portal)
 
 
 def get_indexes_with_bytes(catalog):

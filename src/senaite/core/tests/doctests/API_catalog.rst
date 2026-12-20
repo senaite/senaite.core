@@ -512,3 +512,46 @@ An index that does not exist is no error:
     0
 
     >>> index.clear()
+
+
+Hand out unicode once the indexes are unicode
+.............................................
+
+When a text index is indexed, the catalog wraps the object and hands out its
+values as unicode, so that an index keeps one type. That only holds once the
+upgrade has rewritten the byte strings of the indexes: before, unicode would
+raise in an index that still holds a non-ascii byte string. The upgrade
+leaves a mark on the portal, and a new site gets it on install:
+
+    >>> from senaite.core.catalog.indexable import AlignedIndexableObject
+    >>> from senaite.core.catalog.indexable import has_unicode_indexes
+    >>> from senaite.core.catalog.indexable import set_unicode_indexes
+    >>> from senaite.core.catalog.indexable import UNICODE_INDEXES_KEY
+    >>> from zope.annotation.interfaces import IAnnotations
+
+    >>> has_unicode_indexes(portal)
+    True
+
+An object whose value is a byte string:
+
+    >>> class Indexable(object):
+    ...     sampletype_title = b"B\xc3\xbchne"
+
+With the mark the wrapper hands out unicode:
+
+    >>> AlignedIndexableObject(Indexable(), catalog).sampletype_title
+    u'B\xfchne'
+
+Without it the value goes into the index as it is, just as before the
+upgrade:
+
+    >>> del IAnnotations(portal)[UNICODE_INDEXES_KEY]
+    >>> has_unicode_indexes(portal)
+    False
+
+    >>> AlignedIndexableObject(Indexable(), catalog).sampletype_title
+    'B\xc3\xbchne'
+
+    >>> set_unicode_indexes(portal)
+    >>> has_unicode_indexes(portal)
+    True

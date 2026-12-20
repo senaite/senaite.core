@@ -18,8 +18,11 @@
 # Copyright 2018-2025 by it's authors.
 # Some rights reserved, see README and LICENSE.
 
+from Acquisition import aq_inner
+from Acquisition import aq_parent
 from plone.indexer.interfaces import IIndexableObject
 from Products.CMFPlone.utils import safe_callable
+from zope.annotation.interfaces import IAnnotations
 from zope.interface import implementer
 from zope.interface import providedBy
 from zope.interface.declarations import getObjectSpecification
@@ -28,6 +31,12 @@ from zope.interface.declarations import ObjectSpecificationDescriptor
 
 # Types of index whose keys are the value of the object as it is
 TEXT_INDEX_TYPES = ("FieldIndex", "KeywordIndex")
+
+# Mark on the portal that the text indexes hold unicode only. The upgrade
+# step `index_text_as_unicode` sets it once it has rewritten them, the
+# installer on a new site. Until it is set the wrapper below hands out the
+# values as they are.
+UNICODE_INDEXES_KEY = "senaite.core.upgrade.unicode_indexes"
 
 # Names the catalog uses to keep track of its objects. Their type is not ours
 # to change: the path is the key of the `uids` mapping of the catalog, and
@@ -41,6 +50,25 @@ STRUCTURAL_NAMES = (
     "path",
     "UID",
 )
+
+
+def has_unicode_indexes(portal):
+    """Whether the text indexes of the portal hold unicode only
+
+    :param portal: the portal, or None
+    :returns: True when the mark is set on the portal
+    """
+    if portal is None:
+        return False
+    return IAnnotations(portal).get(UNICODE_INDEXES_KEY, False)
+
+
+def set_unicode_indexes(portal):
+    """Mark the text indexes of the portal as holding unicode only
+
+    :param portal: the portal
+    """
+    IAnnotations(portal)[UNICODE_INDEXES_KEY] = True
 
 
 def to_unicode(value):
@@ -82,16 +110,20 @@ class AlignedIndexableObject(object):
     type of a key depends on the content type behind it.
 
     Unicode is the one type every index ends up with, so this wrapper hands
-    out unicode and nothing else. Reading the type off the index instead
-    was tried and does not hold: the smallest key is a sample of one, and
-    in an index that holds both types it answers for the minority. A single
-    byte string among a hundred unicode keys then turned every write into a
-    byte string, and the first value with an umlaut raised.
+    out unicode and nothing else, once the indexes are unicode. Reading the
+    type off the index instead was tried and does not hold: the smallest key
+    is a sample of one, and in an index that holds both types it answers for
+    the minority. A single byte string among a hundred unicode keys then
+    turned every write into a byte string, and the first value with an
+    umlaut raised.
 
     The upgrade step `index_text_as_unicode` rewrites the keys that are
-    still byte strings. Between deploying this code and running it an index
-    that holds non-ascii byte strings raises on a write, so run the upgrade
-    before putting the instance back into service.
+    still byte strings and leaves a mark on the portal. Before that mark is
+    set this wrapper hands out every value as it is, exactly as before:
+    unicode would raise in an index that still holds a non-ascii byte
+    string, even a plain ascii value. A site in use between deploying this
+    code and upgrading, and the upgrade steps that run before the rewrite,
+    thus index as they did on 2.x.
 
     Only the names that are a FieldIndex or a KeywordIndex of this catalog
     are touched, and never the ones the catalog itself keeps track of.
@@ -102,6 +134,10 @@ class AlignedIndexableObject(object):
     def __init__(self, wrapped, catalog):
         self.__wrapped = wrapped
         self.__catalog = catalog
+        # The catalogs live in the portal, so the portal is the parent of
+        # the catalog, whether a site is set or not
+        portal = aq_parent(aq_inner(catalog))
+        self.__unicode = has_unicode_indexes(portal)
 
     def _getWrappedObject(self):
         return self.__wrapped
@@ -115,6 +151,8 @@ class AlignedIndexableObject(object):
         :param name: the name of an index or of a metadata column
         :returns: True when the value has to be handed out as unicode
         """
+        if not self.__unicode:
+            return False
         if name in STRUCTURAL_NAMES:
             return False
         index = self.__catalog.Indexes.get(name)
