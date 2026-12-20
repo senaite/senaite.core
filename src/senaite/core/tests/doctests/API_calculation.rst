@@ -761,7 +761,7 @@ integers, anything else text without the quotes it may be written in:
     u'uncertain'
 
     >>> calculate_formula(formula, {"Ca": "5", "Mg": "5", "Comment": "certain"})
-    10
+    10.0
 
 A test value is never code either:
 
@@ -769,13 +769,15 @@ A test value is never code either:
     >>> calculate_formula(formula, {"Comment": "x' or str(1 + 1) or 'x"})
     'no'
 
-Errors are returned as text, for the test result field to show:
+Incomplete test parameters leave the result blank:
 
     >>> calculate_formula("[Ca] + [Mg]", {"Ca": "1"})
-    'Key Error: Mg'
+    ''
+
+Errors are returned as text, for the test result field to show:
 
     >>> calculate_formula("[Ca] / [Mg]", {"Ca": "1", "Mg": "0"})
-    'Division by 0: integer division or modulo by zero'
+    'Division by 0: float division by zero'
 
     >>> calculate_formula("[Ca] +", {"Ca": "1"})
     'Syntax Error: unexpected EOF while parsing'
@@ -786,3 +788,73 @@ Errors are returned as text, for the test result field to show:
     >>> calculate_formula("floor([Ca])", {"Ca": "1"},
     ...                   [{"module": "math", "function": "nope"}])
     'Import Error: Could not find member nope of module math'
+
+
+Calculation previews
+....................
+
+Whole-number inputs retain fractions during division. An unused blank field
+does not prevent the preview from displaying a result.
+
+    >>> formula = "([Mass] / [Total]) * 100"
+    >>> values = {"Mass": "10", "Total": "20", "unused": ""}
+    >>> calculate_formula(formula, values)
+    50.0
+
+Only the inputs are converted. Constant expressions retain Python 2 division
+and explicit floor division still rounds down.
+
+    >>> calculate_formula("10 / 20 * 100")
+    0
+    >>> calculate_formula("[Mass] // [Total]", values)
+    0.0
+
+The edit form fills new test parameters from the interim fields.
+
+    >>> from senaite.core.browser.form.adapters import calculation as adapter
+    >>> def preview(form):
+    ...     editor = adapter.EditForm(None, None)
+    ...     data = editor.update_test_parameters({"form": form})
+    ...     return {item["name"]: item["value"] for item in data["updates"]}
+    >>> form = {adapter.FIELD_FORMULA: formula}
+    >>> for index, keyword in enumerate(("Mass", "Total")):
+    ...     prefix = "form.widgets.interim_fields.{}.widgets.".format(index)
+    ...     form[prefix + "keyword"] = keyword
+    ...     form[prefix + "value"] = values[keyword]
+    >>> updates = preview(form)
+    >>> updates[adapter.FIELD_TEST_VALUE.format(0)]
+    '10'
+    >>> updates[adapter.FIELD_TEST_VALUE.format(1)]
+    '20'
+    >>> updates[adapter.FIELD_TEST_RESULT]
+    50.0
+
+An edited value takes precedence over the interim default, even when zero.
+
+    >>> form[adapter.FIELD_TEST_KEYWORD.format(0)] = "Mass"
+    >>> form[adapter.FIELD_TEST_VALUE.format(0)] = "15"
+    >>> preview(form)[adapter.FIELD_TEST_RESULT]
+    75.0
+    >>> form[adapter.FIELD_TEST_VALUE.format(0)] = 0
+    >>> preview(form)[adapter.FIELD_TEST_RESULT]
+    0.0
+    >>> preview({adapter.FIELD_FORMULA: ""})[adapter.FIELD_TEST_RESULT]
+    ''
+
+The saved test result agrees with the preview.
+
+    >>> from senaite.core.content.calculation import Calculation
+    >>> from senaite.core.content.calculation import ICalculationSchema
+    >>> class TestCalculation(Calculation):
+    ...     def accessor(self, name):
+    ...         return ICalculationSchema[name].get
+    ...     def mutator(self, name):
+    ...         return ICalculationSchema[name].set
+    >>> calc = TestCalculation("test-calculation")
+    >>> calc.formula = formula
+    >>> calc.test_parameters = [{"keyword": k, "value": values[k]}
+    ...                         for k in ("Mass", "Total")]
+    >>> calc.imports = []
+    >>> calc.setTestResult("")
+    >>> calc.getTestResult()
+    '50.0'

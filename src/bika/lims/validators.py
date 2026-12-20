@@ -1609,7 +1609,7 @@ class LowerLimitOfQuantificationValidator(object):
 
 
 class UpperLimitOfQuantificationValidator(object):
-    """Validates that the Upper Limit of Quantification (ULOD) is lower than
+    """Validates that the Upper Limit of Quantification (ULOQ) is lower than
     or equal to the Upper Limit of Detection (ULOD)
     """
     implements(IValidator)
@@ -1629,7 +1629,7 @@ class UpperLimitOfQuantificationValidator(object):
         if uloq > ulod:
             return _t(_(
                 u"validator_uloq_above_ulod",
-                default=u"The Upper Limit of Quantification (LLOQ) cannot be "
+                default=u"The Upper Limit of Quantification (ULOQ) cannot be "
                         u"greater than the Upper Limit of Detection (ULOD)."
             ))
 
