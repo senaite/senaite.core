@@ -4,7 +4,7 @@ Changelog
 2.7.0 (unreleased)
 ------------------
 
-- #XXXX Apply the automatic log-off when it is changed from the setup view
+- #3136 Apply the automatic log-off when it is changed from the setup view
 - #3133 Use ULOQ in the upper quantification limit validation message
 - #3126 Show only the real changes in the audit log diff
 - #3025 Fix calculation test results and parameter updates
