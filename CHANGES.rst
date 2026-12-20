@@ -4,6 +4,7 @@ Changelog
 2.7.0 (unreleased)
 ------------------
 
+- #3126 Show only the real changes in the audit log diff
 - #3025 Fix calculation test results and parameter updates
 - #3127 Keep an audit log of the Laboratory
 - #3121 Run the doctests in a fixed order
