@@ -5,6 +5,14 @@ Changelog
 ------------------
 
 - #3114 Migrate AutoImportLog to Dexterity
+- #3025 Fix calculation test results and parameter updates
+- #3127 Keep an audit log of the Laboratory
+- #3121 Run the doctests in a fixed order
+- #3120 Add a doctest for the timezone handling
+- #3119 Fix the analyst reassignment in the worksheets listing
+- #3113 List sample partitions always under their primary sample
+- #3117 Fix the default results range of an analysis never found on its sample
+- #3112 Commit each upgrade step and stop at the first failing one
 - #3116 Reject variables of a calculation that its services have as result variables
 - #3115 Reindex the duplicates of the analyses of a sample along with them
 - #3111 Fix the setup items not found by the title of their calculation, department, sample point or sample type

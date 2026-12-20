@@ -3,14 +3,25 @@
     xmlns:genericsetup="http://namespaces.zope.org/genericsetup">
 
   <genericsetup:upgradeStep
+      title="SENAITE.CORE 2.7.0: Take a snapshot of the Laboratory"
+      description="The Dexterity Laboratory took no snapshots, and the ones
+                   copied from the AT Laboratory carry the field names of AT.
+                   A snapshot of the current state is the base the next edit
+                   is compared against in the audit log."
+      source="2777"
+      destination="2778"
+      handler=".v02_07_000.take_laboratory_snapshot"
+      profile="senaite.core:default"/>
+
+  <genericsetup:upgradeStep
       title="SENAITE.CORE 2.7.0: Migrate AutoImportLog to Dexterity"
       description="Convert the Archetypes AutoImportLog content type to
                    Dexterity. The logs stay inside their instrument, so
                    nothing is moved. Add the two catalog metadata columns a
                    missing comma in the catalog definition kept from being
                    created."
-      source="2777"
-      destination="2778"
+      source="2778"
+      destination="2779"
       handler=".v02_07_000.migrate_autoimportlogs_to_dx"
       profile="senaite.core:default"/>
 

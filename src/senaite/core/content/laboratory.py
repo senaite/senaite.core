@@ -22,7 +22,6 @@
 from AccessControl import ClassSecurityInfo
 from bika.lims import senaiteMessageFactory as _
 from bika.lims.interfaces import IDeactivable
-from bika.lims.interfaces import IDoNotSupportSnapshots
 from plone.autoform import directives
 from plone.supermodel import model
 from Products.CMFCore import permissions
@@ -230,8 +229,7 @@ class ILaboratorySchema(IOrganizationSchema):
     )
 
 
-@implementer(ILaboratory, ILaboratorySchema,
-             IDoNotSupportSnapshots, IHideActionsMenu,
+@implementer(ILaboratory, ILaboratorySchema, IHideActionsMenu,
              IDeactivable)
 class Laboratory(Organization):
     """A container for laboratory
