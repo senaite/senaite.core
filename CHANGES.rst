@@ -5,6 +5,7 @@ Changelog
 ------------------
 
 - #3124 Keep the keys of a text index of a catalog in unicode
+- #3025 Fix calculation test results and parameter updates
 - #3127 Keep an audit log of the Laboratory
 - #3121 Run the doctests in a fixed order
 - #3120 Add a doctest for the timezone handling
