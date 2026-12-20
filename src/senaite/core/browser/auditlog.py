@@ -18,13 +18,17 @@
 # Copyright 2018-2025 by it's authors.
 # Some rights reserved, see README and LICENSE.
 
-import json
+import cgi
 import collections
+import json
+import re
+
 import six
 
 from bika.lims import api
 from bika.lims import bikaMessageFactory as _
 from senaite.core.api.snapshot import compare_snapshots
+from senaite.core.api.snapshot import get_diff_skip_keys
 from senaite.core.api.snapshot import get_snapshot_by_version
 from senaite.core.api.snapshot import get_snapshot_metadata
 from senaite.core.api.snapshot import get_snapshots
@@ -36,6 +40,48 @@ from Products.CMFPlone.i18nl10n import ulocalized_time
 from Products.Five.browser import BrowserView
 from Products.Five.browser.pagetemplatefile import ViewPageTemplateFile
 from senaite.core.browser.listing.base import ListingView
+
+# The header and the base64 payload of a data URI, e.g. an image embedded
+# in an email template
+DATA_URI = re.compile(r"(data:[\w/+.-]+;base64,)([A-Za-z0-9+/]+={0,2})")
+
+# The snapshot as JSON: wide enough to read, words kept whole and only what
+# does not fit on a line broken, and a scroll area of its own instead of a
+# row as long as the snapshot
+SNAPSHOT_HTML = (
+    u"<pre class=\"auditlog-snapshot\" style=\"min-width: 40em; "
+    u"max-height: 30em; overflow: auto; white-space: pre-wrap; "
+    u"overflow-wrap: anywhere;\">{}</pre>")
+
+
+def shorten_data_uri(value):
+    """Return a string with every data URI in it shortened to its header and
+    its size, other values as they are
+
+    E.g. `data:image/png;base64,iVBOR...` becomes
+    `data:image/png;base64,... (48 KB)`.
+    """
+    if not isinstance(value, six.string_types):
+        return value
+    return DATA_URI.sub(_short_data_uri, api.safe_unicode(value))
+
+
+def _short_data_uri(match):
+    """Replacement of one data URI match: its header and its size
+    """
+    size = len(match.group(2)) * 3 // 4
+    return u"{}... ({} KB)".format(match.group(1), max(1, size // 1024))
+
+
+def shorten_data_uris(data):
+    """Return the data with every data URI in its strings shortened
+    """
+    if isinstance(data, dict):
+        return dict((key, shorten_data_uris(value))
+                    for key, value in data.items())
+    if isinstance(data, (list, tuple)):
+        return [shorten_data_uris(value) for value in data]
+    return shorten_data_uri(data)
 
 
 class HasAuditLog(BrowserView):
@@ -174,6 +220,19 @@ class AuditLogView(ListingView):
         """
         return self.diff_template(self, diff=diff)
 
+    def render_snapshot(self, snapshot):
+        """Render the snapshot as JSON for the snapshot column
+
+        The text is escaped: the values come from the fields of the object
+        and must show as text, not as markup. Embedded files are shortened,
+        and long lines wrap, so that a logo in an email template does not
+        stretch the column over thousands of characters.
+        """
+        data = json.dumps(shorten_data_uris(snapshot), indent=2,
+                          sort_keys=True)
+        return SNAPSHOT_HTML.format(
+            cgi.escape(api.safe_unicode(data), quote=True))
+
     def translate_state(self, s):
         """Translate the given state string
         """
@@ -195,6 +254,9 @@ class AuditLogView(ListingView):
         # slice a batch
         batch = snapshots[self.limit_from:self.limit_from+self.pagesize]
 
+        # the keys to leave out of the diff are the same for every version
+        skip = get_diff_skip_keys(self.context)
+
         for num, snapshot in enumerate(batch):
             item = self.make_empty_item(**snapshot)
 
@@ -214,8 +276,7 @@ class AuditLogView(ListingView):
             # Version
             item["version"] = version
 
-            snapshot_data = json.dumps(snapshot, indent=2, sort_keys=True)
-            item["snapshot"] = api.text_to_html(snapshot_data, wrap="pre")
+            item["snapshot"] = self.render_snapshot(snapshot)
 
             # get the metadata of the diff
             metadata = get_snapshot_metadata(snapshot)
@@ -259,7 +320,7 @@ class AuditLogView(ListingView):
                         self.translate_state(review_state))
 
                 # Rendered Diff
-                diff = compare_snapshots(prev_snapshot, snapshot)
+                diff = compare_snapshots(prev_snapshot, snapshot, skip=skip)
                 item["diff"] = self.render_diff(diff)
 
             # append the item
