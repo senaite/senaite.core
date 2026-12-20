@@ -8,6 +8,9 @@
   <!-- Audit Log -->
   <object name="AuditLog" meta_type="Dexterity FTI" />
 
+  <!-- Auto Import Log -->
+  <object name="AutoImportLog" meta_type="Dexterity FTI" />
+
   <!-- Analysis Profiles -->
   <object name="AnalysisProfile" meta_type="Dexterity FTI" />
   <object name="AnalysisProfiles" meta_type="Dexterity FTI" />

@@ -4,6 +4,7 @@ Changelog
 2.7.0 (unreleased)
 ------------------
 
+- #3114 Migrate AutoImportLog to Dexterity
 - #3025 Fix calculation test results and parameter updates
 - #3127 Keep an audit log of the Laboratory
 - #3121 Run the doctests in a fixed order

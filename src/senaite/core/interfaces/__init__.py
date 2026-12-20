@@ -69,6 +69,11 @@ class IAuditLog(Interface):
     """
 
 
+class IAutoImportLog(Interface):
+    """Marker interface for an Auto Import Log
+    """
+
+
 class IAjaxEditForm(Interface):
     """Ajax edit form adapter
     """

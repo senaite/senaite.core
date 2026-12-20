@@ -39,7 +39,7 @@ COLUMNS = BASE_COLUMNS + [
     "getInstrumentTitle",
     "getInstrumentUrl",
     "getInterface",
-    "getLogTime"
+    "getLogTime",
     "getResults",
 ]
 

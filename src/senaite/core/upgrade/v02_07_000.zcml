@@ -14,6 +14,18 @@
       profile="senaite.core:default"/>
 
   <genericsetup:upgradeStep
+      title="SENAITE.CORE 2.7.0: Migrate AutoImportLog to Dexterity"
+      description="Convert the Archetypes AutoImportLog content type to
+                   Dexterity. The logs stay inside their instrument, so
+                   nothing is moved. Add the two catalog metadata columns a
+                   missing comma in the catalog definition kept from being
+                   created."
+      source="2778"
+      destination="2779"
+      handler=".v02_07_000.migrate_autoimportlogs_to_dx"
+      profile="senaite.core:default"/>
+
+  <genericsetup:upgradeStep
       title="SENAITE.CORE 2.7.0: Reindex the searchable text of the setup items"
       description="Include the titles of the calculation, the department,
                    the sample point and the sample type the setup items
