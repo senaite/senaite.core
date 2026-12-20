@@ -1066,7 +1066,7 @@ class AbstractBaseAnalysis(BaseContent):  # TODO BaseContent?  is really needed?
 
     @security.public
     def setUpperLimitOfQuantification(self, value):
-        """Sets the Upper Limit of Quantification (ULOW) and ensures its value
+        """Sets the Upper Limit of Quantification (ULOQ) and ensures its value
         is stored as a string without exponential notation and with whole
         fraction preserved
         """
