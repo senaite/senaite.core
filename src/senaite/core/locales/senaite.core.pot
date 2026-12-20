@@ -2343,8 +2343,8 @@ msgstr ""
 msgid "Enter the details of your lab's service accreditations here. The following fields are available:  lab_is_accredited, lab_name, lab_country, confidence, accreditation_body_name, accreditation_standard, accreditation_reference<br/>"
 msgstr ""
 
-#: bika/lims/browser/analyses/view.py:1097
-msgid "Enter the result either in decimal or scientific notation, e.g. 0.00005 or 1e-5, 10000 or 1e5"
+#: bika/lims/browser/analyses/view.py:1099
+msgid "Enter the result in decimal or scientific notation. For example, 0.00005 can be written as 5e-5, and 10000 as 1e4."
 msgstr ""
 
 #: bika/lims/content/analysisrequest.py:939
