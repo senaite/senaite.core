@@ -3,17 +3,6 @@
     xmlns:genericsetup="http://namespaces.zope.org/genericsetup">
 
   <genericsetup:upgradeStep
-      title="SENAITE.CORE 2.7.0: Add getProgress index to the sample catalog"
-      description="The Progress column of the samples listing was sorted in
-                   memory because the sample catalog had no getProgress index.
-                   Index the value so the results are sorted and paged by the
-                   catalog."
-      source="2778"
-      destination="2779"
-      handler=".v02_07_000.add_sample_progress_index"
-      profile="senaite.core:default"/>
-
-  <genericsetup:upgradeStep
       title="SENAITE.CORE 2.7.0: Migrate AutoImportLog to Dexterity"
       description="Convert the Archetypes AutoImportLog content type to
                    Dexterity. The logs stay inside their instrument, so
