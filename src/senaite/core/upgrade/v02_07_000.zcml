@@ -3,6 +3,16 @@
     xmlns:genericsetup="http://namespaces.zope.org/genericsetup">
 
   <genericsetup:upgradeStep
+      title="SENAITE.CORE 2.7.0: Re-apply the automatic log-off"
+      description="Bring the setting displayed in the setup view and the
+                   lifetime of the session cookie back in step. The lifetime
+                   of the session is not changed."
+      source="2778"
+      destination="2779"
+      handler=".v02_07_000.reapply_auto_log_off"
+      profile="senaite.core:default"/>
+
+  <genericsetup:upgradeStep
       title="SENAITE.CORE 2.7.0: Take a snapshot of the Laboratory"
       description="The Dexterity Laboratory took no snapshots, and the ones
                    copied from the AT Laboratory carry the field names of AT.
