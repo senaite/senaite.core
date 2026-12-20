@@ -116,6 +116,9 @@ from zope.interface import noLongerProvides
 version = "2.7.0"  # Remember version number in metadata.xml and setup.py
 profile = "profile-{0}:default".format(product)
 
+# Mark on the portal that the text indexes were rewritten to unicode
+UNICODE_INDEXES_KEY = "senaite.core.upgrade.unicode_indexes"
+
 # Single valued reference sub-fields of a partition record,
 # which are stored as a list of one UID
 PARTITION_REFERENCES = ("container", "preservation", "sampletype")
@@ -3924,21 +3927,18 @@ def take_laboratory_snapshot(tool):
 
 
 def needs_unicode_indexes(tool):
-    """Whether a text index of a SENAITE catalog still holds byte strings
+    """Whether the text indexes have not been rewritten to unicode yet
 
-    The checker of `index_text_as_unicode`: the step is offered while there
-    is something to rewrite and disappears from the list once there is not.
+    The checker of `index_text_as_unicode`. It only looks for the mark the
+    step leaves on the portal: going through the keys of every index takes
+    minutes on a large database, and GenericSetup calls a checker every
+    time it lists the upgrades.
 
     :param tool: the setup tool
-    :returns: True when the step has work to do
+    :returns: True when the step has not run yet
     """
-    portal = api.get_portal()
-    for catalog in portal.objectValues():
-        if not ISenaiteCatalogObject.providedBy(catalog):
-            continue
-        if get_indexes_with_bytes(catalog):
-            return True
-    return False
+    annotations = IAnnotations(api.get_portal())
+    return not annotations.get(UNICODE_INDEXES_KEY, False)
 
 
 def index_text_as_unicode(tool):
@@ -3962,7 +3962,7 @@ def index_text_as_unicode(tool):
     They reindex what they migrate, and an index that still holds non-ascii
     byte strings raises there, not here. It is therefore registered for
     every version, with a sortkey that puts it in front, and a checker that
-    takes it off the list once every index is unicode. Pinning it to a
+    takes it off the list once it has run. Pinning it to a
     version would leave out the sites that are already past it, and those
     are the ones that need it.
     """
@@ -3976,6 +3976,7 @@ def index_text_as_unicode(tool):
             keys = convert_index_keys_to_unicode(catalog, index)
             logger.info("Rewriting the keys of %s of %s: %s keys [DONE]" % (
                 index, catalog.getId(), keys))
+    IAnnotations(portal)[UNICODE_INDEXES_KEY] = True
 
 
 def get_indexes_with_bytes(catalog):
