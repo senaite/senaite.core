@@ -115,17 +115,25 @@ upgrade:
     >>> api.get_object_by_uid(department_uid) == department
     True
 
-The record of the third client that points to the other client is removed
-as well, with a warning. The other client is not cataloged again:
+The record of the third client under the path of the other client is
+replaced: the other client is cataloged again and gets its record back:
 
     >>> uid_catalog_paths(third_uid) == [api.get_uid_catalog_path(third)]
     True
-    >>> uid_catalog_paths(squatter_uid)
-    []
+    >>> uid_catalog_paths(squatter_uid) == [squatter_path]
+    True
+    >>> api.get_object_by_uid(squatter_uid) == squatter
+    True
 
 Records are not removed when there is none to keep:
 
     >>> uid_catalog_paths(other_uid) == sorted([stale_other, stale_other_2])
+    True
+
+That UID is the only one left with more than one record. The rows of the
+others hold a single record now, and are not taken for duplicates:
+
+    >>> get_duplicate_uids(uid_catalog) == [other_uid]
     True
 
 Running the step again changes nothing:

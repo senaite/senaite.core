@@ -3962,7 +3962,8 @@ def remove_duplicate_uid_catalog_records(tool):
     records, and `api.get_object_by_uid` no longer found it.
 
     The record whose path points to the object is kept. When none does,
-    all of them are kept and logged.
+    all of them are kept and logged. An object whose record was taken over
+    by the record of another UID is cataloged again.
     """
     logger.info("Removing duplicate uid_catalog records ...")
 
