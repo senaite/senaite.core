@@ -619,6 +619,10 @@ def upgrade(tool):
 
     # -------- ADD YOUR STUFF BELOW --------
 
+    # Before the steps that migrate content: they reindex what they
+    # migrate and raise on an index with non-ascii byte strings
+    index_text_as_unicode(tool)
+
     logger.info("{0} upgraded to version {1}".format(product, version))
     return True
 
@@ -3926,21 +3930,6 @@ def take_laboratory_snapshot(tool):
     logger.info("Taking a snapshot of the Laboratory [DONE]")
 
 
-def needs_unicode_indexes(tool):
-    """Whether the text indexes have not been rewritten to unicode yet
-
-    The checker of `index_text_as_unicode`. It only looks for the mark the
-    step leaves on the portal: going through the keys of every index takes
-    minutes on a large database, and GenericSetup calls a checker every
-    time it lists the upgrades.
-
-    :param tool: the setup tool
-    :returns: True when the step has not run yet
-    """
-    annotations = IAnnotations(api.get_portal())
-    return not annotations.get(UNICODE_INDEXES_KEY, False)
-
-
 def index_text_as_unicode(tool):
     """Rewrite the keys of the text indexes that hold byte strings
 
@@ -3960,13 +3949,17 @@ def index_text_as_unicode(tool):
 
     This has to run before the steps that migrate content to Dexterity.
     They reindex what they migrate, and an index that still holds non-ascii
-    byte strings raises there, not here. It is therefore registered for
-    every version, with a sortkey that puts it in front, and a checker that
-    takes it off the list once it has run. Pinning it to a
-    version would leave out the sites that are already past it, and those
-    are the ones that need it.
+    byte strings raises there, not here. The upgrade to 2.7.0 therefore
+    calls it first, and a step of its own runs it for the sites that are
+    past that point. Going through the keys of every index takes minutes on
+    a large database, so it leaves a mark on the portal and returns right
+    away where that mark is set.
     """
     portal = api.get_portal()
+    annotations = IAnnotations(portal)
+    if annotations.get(UNICODE_INDEXES_KEY, False):
+        logger.info("Text indexes are unicode already, skipping")
+        return
     for catalog in portal.objectValues():
         if not ISenaiteCatalogObject.providedBy(catalog):
             continue
@@ -3976,7 +3969,7 @@ def index_text_as_unicode(tool):
             keys = convert_index_keys_to_unicode(catalog, index)
             logger.info("Rewriting the keys of %s of %s: %s keys [DONE]" % (
                 index, catalog.getId(), keys))
-    IAnnotations(portal)[UNICODE_INDEXES_KEY] = True
+    annotations[UNICODE_INDEXES_KEY] = True
 
 
 def get_indexes_with_bytes(catalog):
