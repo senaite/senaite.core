@@ -2682,7 +2682,7 @@ msgid "Hours"
 msgstr ""
 
 #: bika/lims/content/supplier.py:75
-msgid "IBN"
+msgid "IBAN"
 msgstr ""
 
 #: bika/lims/browser/referencesample.py:340
