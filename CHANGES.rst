@@ -5,6 +5,7 @@ Changelog
 ------------------
 
 - #3025 Fix calculation test results and parameter updates
+- #3131 Correct the scientific notation examples for numeric results
 - #3127 Keep an audit log of the Laboratory
 - #3121 Run the doctests in a fixed order
 - #3120 Add a doctest for the timezone handling

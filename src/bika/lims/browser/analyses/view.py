@@ -1097,8 +1097,9 @@ class AnalysesView(ListingView):
 
             if result_type == "numeric":
                 item["help"]["Result"] = _(
-                    "Enter the result either in decimal or scientific "
-                    "notation, e.g. 0.00005 or 1e-5, 10000 or 1e5")
+                    "Enter the result in decimal or scientific notation. "
+                    "For example, 0.00005 can be written as 5e-5, and "
+                    "10000 as 1e4.")
 
         if not result:
             return
