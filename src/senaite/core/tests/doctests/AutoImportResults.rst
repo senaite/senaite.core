@@ -161,7 +161,7 @@ Run the import view again:
 
 Autologs should be created:
 
-    >>> autolog = auto_import_logs(instrument)[0] 
+    >>> autolog = auto_import_logs(instrument)[0]
     >>> print autolog.getResults()
     2... [INFO] Parsing file .../results/import1.csv
     2... [INFO] End of file reached successfully: 1 objects, 3 analyses, 3 results
