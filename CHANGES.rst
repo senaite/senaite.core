@@ -4,6 +4,7 @@ Changelog
 2.7.0 (unreleased)
 ------------------
 
+- #3140 Fix the samples listing error with non-ASCII analysis filter titles
 - #3124 Keep the keys of a text index of a catalog in unicode
 - #3133 Use ULOQ in the upper quantification limit validation message
 - #3126 Show only the real changes in the audit log diff
