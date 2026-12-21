@@ -1,0 +1,614 @@
+#!${buildout:executable}
+# -*- coding: utf-8 -*-
+#
+# Merges the translations of the repository with those of Transifex, for
+# `update_translations`. Three commands:
+#
+# merge   Compares every string of the catalogs pulled from Transifex with
+#         the catalogs of the repository, copied aside before the pull, and
+#         with their version at the last sync (the base):
+#
+#         - changed in the repository only: the repository wins
+#         - changed in Transifex only, or on neither side: Transifex wins
+#         - changed on both sides, differently: the latest translation wins,
+#           from the commit date of the line in the repository and the date
+#           of the translation in Transifex (read from its API). Transifex
+#           wins when its date is unknown or the string is reviewed there
+#
+#         The repository never uploads a fuzzy or an empty translation. The
+#         pulled catalogs get the strings the repository won, which are
+#         written to a plan.
+#
+# upload  Writes, from the synced catalogs and the plan, the catalogs to
+#         upload: every string, with an empty translation for all but the
+#         ones the repository won, so the upload changes nothing else.
+#
+# sources Reports the strings each new source adds to and removes from the
+#         source in Transifex.
+#
+# verify  Checks that Transifex kept the uploaded translations, once they
+#         have been pulled again.
+
+from __future__ import print_function
+
+import argparse
+import calendar
+import io
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+try:
+    from configparser import RawConfigParser
+    from urllib.request import Request
+    from urllib.request import urlopen
+except ImportError:  # Python 2
+    from ConfigParser import RawConfigParser
+    from urllib2 import Request
+    from urllib2 import urlopen
+
+TX_API = "https://rest.api.transifex.com"
+TX_RC = os.path.expanduser("~/.transifexrc")
+
+ESCAPES = {"n": "\n", "t": "\t", "r": "\r", '"': '"', "\\": "\\"}
+
+
+class MergeError(Exception):
+    pass
+
+
+def to_text(value):
+    if isinstance(value, bytes):
+        return value.decode("utf-8")
+    return value
+
+
+def echo(text=u""):
+    """Prints the text in utf-8, whatever the encoding of the output
+    """
+    if sys.version_info[0] < 3:
+        text = text.encode("utf-8")
+    print(text)
+    sys.stdout.flush()
+
+
+def unescape(text):
+    def replace(match):
+        char = match.group(1)
+        if char not in ESCAPES:
+            raise ValueError(u"unknown escape \\{}".format(char))
+        return ESCAPES[char]
+    return re.sub(r'\\(.?)', replace, text)
+
+
+def escape(text):
+    text = text.replace("\\", "\\\\").replace('"', '\\"')
+    text = text.replace("\n", "\\n").replace("\t", "\\t")
+    return text.replace("\r", "\\r")
+
+
+def short(text, width=60):
+    text = text.replace("\n", " ")
+    if len(text) > width:
+        text = text[:width - 3] + "..."
+    return text
+
+
+class Entry(object):
+    """A message of a catalog
+    """
+
+    def __init__(self, start):
+        self.start = start
+        self.end = None
+        self.flags_line = None
+        self.msgstr_start = None
+        self.msgid = u""
+        self.msgstr = u""
+        self.fuzzy = False
+
+
+class Catalog(object):
+    """A .po file, parsed into its messages. Contexts, plural forms and
+    obsolete messages are not supported and raise an error
+    """
+
+    def __init__(self, text, name):
+        self.name = name
+        self.lines = text.splitlines()
+        self.entries = []
+        self.parse()
+        self.by_msgid = {}
+        for entry in self.entries:
+            if entry.msgid in self.by_msgid:
+                raise MergeError(u"{}: duplicate msgid '{}'".format(
+                    name, short(entry.msgid)))
+            self.by_msgid[entry.msgid] = entry
+        self.header = self.by_msgid.pop(u"", None)
+
+    @classmethod
+    def from_file(cls, path):
+        with io.open(path, encoding="utf-8") as po:
+            return cls(po.read(), path)
+
+    def error(self, num, message):
+        raise MergeError(u"{}:{}: {}".format(self.name, num + 1, message))
+
+    def parse(self):
+        entry = None
+        field = None
+        for num, line in enumerate(self.lines):
+            line = line.strip()
+            if line.startswith("#~"):
+                self.error(num, "obsolete messages are not supported")
+            if line.startswith("msgctxt") or line.startswith("msgid_plural"):
+                self.error(num, "contexts and plurals are not supported")
+            ends_entry = not line or line.startswith("#") \
+                or line.startswith("msgid ")
+            if entry and entry.msgstr_start is not None and ends_entry:
+                entry.end = num
+                self.entries.append(entry)
+                entry = None
+            if not line:
+                field = None
+                continue
+            if entry is None:
+                entry = Entry(num)
+            if line.startswith("#,"):
+                entry.flags_line = num
+                flags = [flag.strip() for flag in line[2:].split(",")]
+                entry.fuzzy = "fuzzy" in flags
+            elif line.startswith("#"):
+                continue
+            elif line.startswith("msgid "):
+                field = "msgid"
+                entry.msgid = self.string(num, line[6:])
+            elif line.startswith("msgstr "):
+                if field != "msgid":
+                    self.error(num, "msgstr without msgid")
+                field = "msgstr"
+                entry.msgstr_start = num
+                entry.msgstr = self.string(num, line[7:])
+            elif line.startswith('"') and field == "msgid":
+                entry.msgid += self.string(num, line)
+            elif line.startswith('"') and field == "msgstr":
+                entry.msgstr += self.string(num, line)
+            else:
+                self.error(num, "unexpected line")
+        if entry is not None:
+            if entry.msgstr_start is None:
+                self.error(len(self.lines), "message without msgstr")
+            entry.end = len(self.lines)
+            self.entries.append(entry)
+
+    def string(self, num, quoted):
+        quoted = to_text(quoted).strip()
+        if len(quoted) < 2 or not quoted.startswith('"') \
+                or not quoted.endswith('"'):
+            self.error(num, "malformed string")
+        try:
+            return unescape(quoted[1:-1])
+        except ValueError as exc:
+            self.error(num, exc.args[0])
+
+    def set_msgstr(self, entry, msgstr):
+        """Sets the translation of a message and drops its fuzzy flag. Call
+        it from the last message to the first, so the line numbers of the
+        messages still to change stay valid
+        """
+        lines = [u'msgstr "{}"'.format(escape(msgstr))]
+        self.lines[entry.msgstr_start:entry.end] = lines
+        if entry.fuzzy:
+            flags = self.lines[entry.flags_line].strip()[2:].split(",")
+            flags = [f.strip() for f in flags if f.strip() != "fuzzy"]
+            if flags:
+                self.lines[entry.flags_line] = u"#, " + u", ".join(flags)
+            else:
+                del self.lines[entry.flags_line]
+
+    def write(self, path):
+        with io.open(path, "w", encoding="utf-8") as po:
+            po.write(u"\n".join(self.lines) + u"\n")
+
+
+def read_catalog(path):
+    if not os.path.exists(path):
+        return None
+    return Catalog.from_file(path)
+
+
+def git(locales, *args):
+    with open(os.devnull, "w") as devnull:
+        output = subprocess.check_output(("git",) + args, cwd=locales,
+                                         stderr=devnull)
+    return to_text(output)
+
+
+def get_base_catalog(locales, base, relpath):
+    """Returns the catalog as it was at the base commit, if any
+    """
+    try:
+        text = git(locales, "show", "{}:./{}".format(base, relpath))
+    except subprocess.CalledProcessError:
+        return None
+    return Catalog(text, "{}:{}".format(base, relpath))
+
+
+def get_line_times(locales, relpath, local_path):
+    """Returns the commit time of each line of the local copy of a catalog.
+    Lines not committed yet get the current time
+    """
+    try:
+        output = git(locales, "blame", "--line-porcelain", "--contents",
+                     local_path, "--", relpath)
+    except subprocess.CalledProcessError:
+        # the catalog is not committed yet
+        return None
+    return [int(line.split(" ", 1)[1]) for line in output.splitlines()
+            if line.startswith("committer-time ")]
+
+
+def get_token():
+    token = os.environ.get("TX_TOKEN")
+    if token:
+        return token
+    if not os.path.exists(TX_RC):
+        return None
+    config = RawConfigParser()
+    config.read(TX_RC)
+    for section in config.sections():
+        if config.has_option(section, "token"):
+            return config.get(section, "token")
+    return None
+
+
+def tx_get(url, token):
+    """Reads from the API of Transifex. Only GET requests are done here
+    """
+    request = Request(url)
+    request.add_header("Authorization", "Bearer {}".format(token))
+    request.add_header("Accept", "application/vnd.api+json")
+    try:
+        return json.loads(to_text(urlopen(request, timeout=60).read()))
+    except (IOError, ValueError) as exc:
+        raise MergeError(u"Reading the dates from Transifex failed: "
+                         u"{}".format(exc))
+
+
+def get_remote_times(resource, language, token):
+    """Returns the time of each translation of a language in Transifex and
+    whether it is reviewed, keyed by its source string
+    """
+    url = ("{}/resource_translations?filter[resource]={}"
+           "&filter[language]=l:{}&include=resource_string").format(
+               TX_API, resource, language)
+    times = {}
+    while url:
+        page = tx_get(url, token)
+        sources = {}
+        for item in page.get("included", []):
+            strings = item["attributes"].get("strings") or {}
+            sources[item["id"]] = strings.get("other")
+        for item in page.get("data", []):
+            attributes = item["attributes"]
+            ref = item["relationships"]["resource_string"]["data"]["id"]
+            msgid = sources.get(ref)
+            stamp = attributes.get("datetime_translated")
+            if msgid is None or not stamp:
+                continue
+            stamp = calendar.timegm(time.strptime(stamp[:19],
+                                                  "%Y-%m-%dT%H:%M:%S"))
+            times[msgid] = (stamp, bool(attributes.get("reviewed")))
+        url = page.get("links", {}).get("next")
+    return times
+
+
+def get_resources(locales):
+    """Returns the Transifex resources, each with the name of its catalog,
+    and the source language
+    """
+    config = RawConfigParser()
+    if not config.read(os.path.join(locales, ".tx", "config")):
+        raise MergeError("No Transifex configuration in {}".format(locales))
+    resources = []
+    source_langs = set()
+    for section in config.sections():
+        if section == "main":
+            continue
+        if not section.startswith("o:"):
+            raise MergeError("Unsupported resource: {}".format(section))
+        file_filter = config.get(section, "file_filter")
+        resources.append((section, os.path.basename(file_filter)))
+        source_langs.add(config.get(section, "source_lang"))
+    if len(source_langs) != 1:
+        raise MergeError("Expected a single source language")
+    return sorted(resources), source_langs.pop()
+
+
+def get_languages(*folders):
+    languages = set()
+    for folder in folders:
+        for name in os.listdir(folder):
+            if os.path.isdir(os.path.join(folder, name, "LC_MESSAGES")):
+                languages.add(name)
+    return sorted(languages)
+
+
+def merge_catalog(locales, local_path, remote_path, relpath, base, resource,
+                  language, token, report):
+    """Merges a catalog of the repository into the one pulled from
+    Transifex. Returns the translations the repository won, by msgid
+    """
+    local = read_catalog(local_path)
+    remote = read_catalog(remote_path)
+    if local is None or remote is None:
+        return {}
+    base_catalog = get_base_catalog(locales, base, relpath)
+    line_times = False
+    remote_times = None
+    won = {}
+    added = {}
+    for entry in local.entries:
+        msgid = entry.msgid
+        msgstr = entry.msgstr
+        if not msgid or not msgstr or entry.fuzzy:
+            # only real translations go up
+            continue
+        base_entry = base_catalog and base_catalog.by_msgid.get(msgid)
+        base_msgstr = base_entry.msgstr if base_entry else u""
+        if msgstr == base_msgstr:
+            # not changed in the repository
+            continue
+        remote_entry = remote.by_msgid.get(msgid)
+        if remote_entry is None:
+            # not in Transifex yet, uploaded once the source is pushed
+            added[msgid] = msgstr
+            continue
+        remote_msgstr = remote_entry.msgstr
+        if remote_msgstr == msgstr:
+            continue
+        if remote_msgstr and remote_msgstr != base_msgstr:
+            # changed on both sides
+            if line_times is False:
+                line_times = get_line_times(locales, relpath, local_path)
+            if remote_times is None:
+                if not token:
+                    raise MergeError(
+                        u"{}: '{}' changed in both the repository and "
+                        u"Transifex. Set TX_TOKEN to compare their "
+                        u"dates".format(relpath, short(msgid)))
+                remote_times = get_remote_times(resource, language, token)
+            if line_times is None:
+                local_time = int(time.time())
+            else:
+                lines = line_times[entry.msgstr_start:entry.end]
+                local_time = max(lines or [0])
+            remote_time, reviewed = remote_times.get(msgid, (None, False))
+            if remote_time is None:
+                winner, why = "Transifex", "date unknown in Transifex"
+            elif reviewed:
+                winner, why = "Transifex", "reviewed in Transifex"
+            elif local_time > remote_time:
+                winner, why = "repository", "latest"
+            else:
+                winner, why = "Transifex", "latest"
+            report.append(
+                u"CONFLICT {}: '{}'\n  repository: '{}'\n"
+                u"  Transifex:  '{}'\n  -> {} ({})".format(
+                    relpath, short(msgid), short(msgstr),
+                    short(remote_msgstr), winner, why))
+            if winner == "Transifex":
+                continue
+        won[msgid] = msgstr
+    # bring the translations the repository won into the pulled catalog
+    entries = [remote.by_msgid[key] for key in won]
+    for entry in sorted(entries, key=lambda e: -e.start):
+        remote.set_msgstr(entry, won[entry.msgid])
+    for msgid, msgstr in sorted(added.items()):
+        remote.lines.extend([u"", u'msgid "{}"'.format(escape(msgid)),
+                             u'msgstr "{}"'.format(escape(msgstr))])
+    if won or added:
+        remote.write(remote_path)
+        report.append(u"{}: {} translations from the repository, {} of them "
+                      u"for strings not in Transifex yet".format(
+                          relpath, len(won) + len(added), len(added)))
+    won.update(added)
+    return won
+
+
+def cmd_merge(args):
+    resources, source_lang = get_resources(args.locales)
+    token = get_token()
+    plan = []
+    report = []
+    for language in get_languages(args.local, args.remote):
+        if language == source_lang:
+            continue
+        for resource, filename in resources:
+            relpath = os.path.join(language, "LC_MESSAGES", filename)
+            won = merge_catalog(
+                args.locales, os.path.join(args.local, relpath),
+                os.path.join(args.remote, relpath), relpath, args.base,
+                resource, language, token, report)
+            if won:
+                plan.append({"resource": resource, "language": language,
+                             "relpath": relpath, "translations": won})
+    for line in report:
+        echo(line)
+    if not plan:
+        echo(u"No translations to upload from the repository")
+    with io.open(args.plan, "w", encoding="utf-8") as out:
+        out.write(to_text(json.dumps(plan, indent=2, sort_keys=True)))
+
+
+def read_plan(path):
+    with io.open(path, encoding="utf-8") as plan:
+        return json.load(plan)
+
+
+def cmd_upload(args):
+    """Writes a folder for each catalog to upload. The folder holds a
+    Transifex configuration with only the resource of the catalog, the
+    source of that resource and the catalog, with an empty translation for
+    all strings but the ones the repository won. Pushing the translations
+    from that folder can change nothing else
+    """
+    plan = read_plan(args.plan)
+    if os.path.exists(args.out):
+        raise MergeError("{} exists already".format(args.out))
+    os.makedirs(args.out)
+    config = RawConfigParser()
+    config.read(os.path.join(args.locales, ".tx", "config"))
+    targets = []
+    for num, item in enumerate(plan):
+        relpath = item["relpath"]
+        resource = item["resource"]
+        catalog = Catalog.from_file(os.path.join(args.locales, relpath))
+        if catalog.header is None:
+            raise MergeError(u"{}: no header".format(relpath))
+        translations = item["translations"]
+        lines = catalog.lines[catalog.header.start:catalog.header.end]
+        kept = 0
+        for entry in catalog.entries:
+            if entry is catalog.header:
+                continue
+            msgstr = translations.get(entry.msgid, u"")
+            kept += bool(msgstr)
+            lines.extend([u"", u'msgid "{}"'.format(escape(entry.msgid)),
+                          u'msgstr "{}"'.format(escape(msgstr))])
+        dropped = len(translations) - kept
+        if dropped:
+            echo(u"{}: {} translations dropped, their strings are no longer "
+                 u"in the source".format(relpath, dropped))
+        if not kept:
+            continue
+        folder = os.path.join(args.out, str(num + 1))
+        os.makedirs(os.path.join(folder, ".tx"))
+        upload_config = RawConfigParser()
+        for section in ("main", resource):
+            upload_config.add_section(section)
+            for option, value in config.items(section):
+                upload_config.set(section, option, value)
+        with open(os.path.join(folder, ".tx", "config"), "w") as out:
+            upload_config.write(out)
+        source = config.get(resource, "source_file")
+        shutil.copy(os.path.join(args.locales, source),
+                    os.path.join(folder, source))
+        path = os.path.join(folder, relpath)
+        os.makedirs(os.path.dirname(path))
+        with io.open(path, "w", encoding="utf-8") as po:
+            po.write(u"\n".join(lines) + u"\n")
+        # read it back, to be sure it holds exactly what we want to upload
+        check = Catalog.from_file(path)
+        uploaded = dict((e.msgid, e.msgstr) for e in check.entries
+                        if e is not check.header and e.msgstr)
+        expected = dict((key, value) for key, value in translations.items()
+                        if key in catalog.by_msgid)
+        if uploaded != expected:
+            raise MergeError(u"{}: the catalog to upload does not hold the "
+                             u"expected translations".format(path))
+        targets.append(u"{} {} {} {}".format(folder, item["language"],
+                                             relpath, kept))
+    with io.open(os.path.join(args.out, "targets"), "w",
+                 encoding="utf-8") as out:
+        out.write(u"".join(target + u"\n" for target in targets))
+
+
+def cmd_sources(args):
+    """Reports the strings each new source adds and removes, compared with
+    the source in Transifex. Strings removed from the source lose their
+    translations in Transifex once it is pushed
+    """
+    config = RawConfigParser()
+    config.read(os.path.join(args.locales, ".tx", "config"))
+    resources, source_lang = get_resources(args.locales)
+    for resource, filename in resources:
+        source = config.get(resource, "source_file")
+        new = Catalog.from_file(os.path.join(args.locales, source))
+        old_path = os.path.join(args.remote, source)
+        if not os.path.exists(old_path):
+            raise MergeError(u"{} was not pulled from Transifex".format(
+                source))
+        old = Catalog.from_file(old_path)
+        added = sorted(set(new.by_msgid) - set(old.by_msgid))
+        removed = sorted(set(old.by_msgid) - set(new.by_msgid))
+        echo(u"{}: {} strings, {} added, {} removed".format(
+            source, len(new.by_msgid), len(added), len(removed)))
+        for msgid in removed:
+            echo(u"  removed: '{}'".format(short(msgid)))
+
+
+def cmd_verify(args):
+    """Reports the uploaded translations that Transifex did not keep
+    """
+    missing = 0
+    for item in read_plan(args.plan):
+        catalog = Catalog.from_file(os.path.join(args.locales,
+                                                 item["relpath"]))
+        for msgid, msgstr in sorted(item["translations"].items()):
+            entry = catalog.by_msgid.get(msgid)
+            if entry is None or entry.msgstr == msgstr:
+                continue
+            missing += 1
+            echo(u"NOT KEPT {}: '{}'\n  uploaded:  '{}'\n"
+                 u"  Transifex: '{}'".format(item["relpath"], short(msgid),
+                                             short(msgstr),
+                                             short(entry.msgstr)))
+    if missing:
+        raise MergeError("Transifex did not keep {} uploaded "
+                         "translations".format(missing))
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Merges the translations of the repository with those "
+                    "of Transifex")
+    commands = parser.add_subparsers(dest="command")
+    merge = commands.add_parser("merge")
+    merge.add_argument("--locales", required=True,
+                       help="locales folder of the repository")
+    merge.add_argument("--local", required=True,
+                       help="copy of the catalogs before the pull")
+    merge.add_argument("--remote", required=True,
+                       help="catalogs pulled from Transifex, rewritten with "
+                            "the merge")
+    merge.add_argument("--base", required=True,
+                       help="commit of the last sync")
+    merge.add_argument("--plan", required=True,
+                       help="file to write the translations to upload to")
+    upload = commands.add_parser("upload")
+    upload.add_argument("--locales", required=True,
+                        help="folder with the synced catalogs")
+    upload.add_argument("--plan", required=True)
+    upload.add_argument("--out", required=True,
+                        help="new folder for the catalogs to upload")
+    sources = commands.add_parser("sources")
+    sources.add_argument("--locales", required=True,
+                         help="folder with the new sources")
+    sources.add_argument("--remote", required=True,
+                         help="folder with the sources pulled from "
+                              "Transifex")
+    verify = commands.add_parser("verify")
+    verify.add_argument("--locales", required=True,
+                        help="folder with the catalogs pulled again")
+    verify.add_argument("--plan", required=True)
+    args = parser.parse_args()
+    command = {"merge": cmd_merge, "upload": cmd_upload,
+               "sources": cmd_sources,
+               "verify": cmd_verify}.get(args.command)
+    if command is None:
+        parser.error("missing command")
+    try:
+        command(args)
+    except MergeError as exc:
+        echo(u"ERROR: {}".format(exc))
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
