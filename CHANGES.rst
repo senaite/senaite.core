@@ -4,7 +4,7 @@ Changelog
 2.7.0 (unreleased)
 ------------------
 
-- #XXXX Count down the automatic log-off in the toolbar and renew the session on user input
+- #XXXX Count down the automatic log-off and renew the session on user input
 - #3133 Use ULOQ in the upper quantification limit validation message
 - #3126 Show only the real changes in the audit log diff
 - #3025 Fix calculation test results and parameter updates

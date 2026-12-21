@@ -6,7 +6,8 @@
  * the cookie when its `refresh` URL is called, and this is where it is
  * called from.
  *
- * - User input (a click or a key) renews the session, at most once a minute.
+ * - User input (a click or a key) renews the session, at most once a minute
+ *   (or a quarter of the timeout, if shorter).
  *   Loading a page counts as input as well.
  * - A dialog with a "Stay logged in" button takes over the screen a few
  *   minutes before the session expires.
@@ -23,7 +24,9 @@
 
 import {_t} from "../i18n-wrapper.js";
 
-// Renew the session at most once in this interval (milliseconds)
+// Renew the session at most once in this interval (milliseconds), and at
+// least four times within the timeout, or short timeouts would expire
+// between two renewals
 const RENEW_INTERVAL = 60 * 1000;
 
 // Show the dialog this long before the session expires at most
@@ -44,6 +47,7 @@ class SessionCountdown {
     this.dialog = document.getElementById("senaite-session-warning");
     this.shown = false;
     this.warn_before = Math.min(MAX_WARNING, this.timeout / 3);
+    this.renew_interval = Math.min(RENEW_INTERVAL, this.timeout / 4);
     // one key per site, several sites can share the origin
     this.storage_key = `senaite.session.renewed:${this.refresh_url}`;
     // fallback when the localStorage is not available
@@ -188,7 +192,7 @@ class SessionCountdown {
   }
 
   on_activity() {
-    if (Date.now() - this.get_renewed() < RENEW_INTERVAL) {
+    if (Date.now() - this.get_renewed() < this.renew_interval) {
       return;
     }
     this.renew();
