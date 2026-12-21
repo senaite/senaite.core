@@ -97,7 +97,7 @@ Helper to find the analyses by an index:
     >>> def keywords(**query):
     ...     query["portal_type"] = "Analysis"
     ...     brains = api.search(query, ANALYSIS_CATALOG)
-    ...     return sorted(brain.getKeyword for brain in brains)
+    ...     return sorted(str(brain.getKeyword) for brain in brains)
 
 
 The indexes

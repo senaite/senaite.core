@@ -93,7 +93,7 @@ Create a Sample, submit and verify results:
 
 The status of the analyses is "verified":
 
-    >>> map(api.get_review_status, sample.getAnalyses())
+    >>> map(str, map(api.get_review_status, sample.getAnalyses()))
     ['verified', 'verified', 'verified']
 
 And the status of the sample as well:
@@ -122,7 +122,7 @@ Create a Sample, submit and verify results:
 
 The status of the analyses is "verified":
 
-    >>> map(api.get_review_status, sample.getAnalyses())
+    >>> map(str, map(api.get_review_status, sample.getAnalyses()))
     ['verified', 'verified', 'verified']
 
 But the sample remains in "to_be_verified" status:
