@@ -4011,3 +4011,24 @@ def has_bytes_keys(index):
         if isinstance(key, bytes):
             return True
     return False
+
+
+def reapply_auto_log_off(tool):
+    """Re-applies the automatic log-off setting
+
+    The setting is stored as the `timeout` of the plone.session plugin, and
+    the edit form of the setup never wrote it there: it stored the value of
+    the schema field into the setup object, bypassing the mutator. The two
+    have drifted apart on every instance where the setting was changed from
+    the setup view since.
+
+    The lifetime of the session is not changed by this step: the value in
+    force is the one the plugin holds, and that is the one re-applied. A value
+    typed into the setup view that never took effect is replaced by it, so
+    that the view displays what the system actually does.
+    """
+    logger.info("Re-applying the automatic log-off ...")
+    setup = api.get_senaite_setup()
+    setup.setAutoLogOff(setup.getAutoLogOff())
+    logger.info("Automatic log-off: {} minutes".format(setup.getAutoLogOff()))
+    logger.info("Re-applying the automatic log-off [DONE]")

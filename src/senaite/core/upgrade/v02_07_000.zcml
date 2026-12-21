@@ -3,6 +3,16 @@
     xmlns:genericsetup="http://namespaces.zope.org/genericsetup">
 
   <genericsetup:upgradeStep
+      title="SENAITE.CORE 2.7.0: Re-apply the automatic log-off"
+      description="Bring the setting displayed in the setup view and the
+                   lifetime of the session cookie back in step. The lifetime
+                   of the session is not changed."
+      source="2779"
+      destination="2780"
+      handler=".v02_07_000.reapply_auto_log_off"
+      profile="senaite.core:default"/>
+
+  <genericsetup:upgradeStep
       title="SENAITE.CORE 2.7.0: Rewrite the text indexes that hold byte strings"
       description="The keys of a text index that holds byte strings are
                    rewritten as unicode, in place and without loading an

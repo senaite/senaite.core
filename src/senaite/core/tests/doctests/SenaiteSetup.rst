@@ -126,6 +126,38 @@ Setting it to 0 disables auto log-off (the cookie never expires):
     >>> session.timeout
     0
 
+The edit form of the setup stores the value of the schema field straight into
+the object, without going through the ``setAutoLogOff`` mutator, so writing
+the field leaves the plugin untouched:
+
+    >>> from zope.lifecycleevent import modified
+    >>> senaite_setup.auto_log_off = 5
+    >>> session.timeout
+    0
+
+The plugin hears about it when the setup is modified, which is what the edit
+form does once it has stored the value:
+
+    >>> modified(senaite_setup)
+    >>> session.timeout
+    300
+    >>> senaite_setup.getAutoLogOff()
+    5
+
+On existing sites the two may have drifted apart. The upgrade step re-applies
+the value the plugin holds, so the lifetime of the session does not change,
+and the setup view displays it again:
+
+    >>> from senaite.core.upgrade.v02_07_000 import reapply_auto_log_off
+    >>> senaite_setup.auto_log_off = 45
+    >>> reapply_auto_log_off(portal.portal_setup)
+    >>> session.timeout
+    300
+    >>> senaite_setup.auto_log_off
+    5
+
+    >>> senaite_setup.setAutoLogOff(0)
+
 Restrict Worksheet Users Access:
 
     >>> senaite_setup.setRestrictWorksheetUsersAccess(True)
