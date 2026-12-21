@@ -91,7 +91,7 @@ Created objects are properly indexed::
     >>> uid = api.get_uid(service)
     >>> catalog = api.get_tool("senaite_catalog_setup")
     >>> brains = catalog(portal_type="AnalysisService", UID=uid)
-    >>> brains[0].getKeyword
+    >>> str(brains[0].getKeyword)
     'DUM'
 
 The core's ``IAfterAPICreatedObjectEvent`` is fired after a DX content is
@@ -896,7 +896,7 @@ raising an `Unauthorized` error::
     >>> uid_brain == uid_obj
     True
 
-    >>> api.safe_getattr(brain, "review_state")
+    >>> str(api.safe_getattr(brain, "review_state"))
     'active'
 
     >>> api.safe_getattr(brain, "NONEXISTING")
@@ -965,7 +965,7 @@ This function returns the state of a given object::
 
 It is also able to return the state from a brain without waking it up::
 
-    >>> api.get_workflow_status_of(brain)
+    >>> str(api.get_workflow_status_of(brain))
     'active'
 
 It is also capable to get the state of another state variable::
@@ -2688,7 +2688,7 @@ title and its keyword:
     >>> api.reindex(copper)
 
     >>> brain = get_brain(copper, SETUP_CATALOG)
-    >>> brain.Title, brain.getKeyword
+    >>> brain.Title, str(brain.getKeyword)
     ('Gold', 'Au')
 
 The reindexing can be restricted to some indexes, and the metadata can be left
@@ -2706,7 +2706,7 @@ The keyword index is up-to-date:
 But no column was recomputed, so the metadata of the record is stale:
 
     >>> brain = get_brain(copper, SETUP_CATALOG)
-    >>> brain.Title, brain.getKeyword
+    >>> brain.Title, str(brain.getKeyword)
     ('Gold', 'Au')
 
 Passing a list of columns recomputes only those, which is way cheaper for
@@ -2715,7 +2715,7 @@ objects with expensive metadata:
     >>> api.reindex(copper, idxs=["getKeyword"], cols=["getKeyword"])
 
     >>> brain = get_brain(copper, SETUP_CATALOG)
-    >>> brain.Title, brain.getKeyword
+    >>> brain.Title, str(brain.getKeyword)
     ('Gold', 'Ag')
 
 The title of the record is still stale, cause only the keyword column was
@@ -2724,7 +2724,7 @@ recomputed. Reindexing without restrictions refreshes the whole record:
     >>> api.reindex(copper)
 
     >>> brain = get_brain(copper, SETUP_CATALOG)
-    >>> brain.Title, brain.getKeyword
+    >>> brain.Title, str(brain.getKeyword)
     ('Silver', 'Ag')
 
 Catalogs without any of the indexes passed-in are skipped, as well as the
@@ -2733,7 +2733,7 @@ columns they do not have:
     >>> contact.setFirstname("Super")
     >>> api.reindex(contact, idxs=["getFullname", "getKeyword"],
     ...             cols=["getFullname", "getKeyword"])
-    >>> get_brain(contact, CONTACT_CATALOG).getFullname
+    >>> str(get_brain(contact, CONTACT_CATALOG).getFullname)
     'Super Mohale'
 
 When no indexes are specified, but the columns are, all the indexes are
@@ -2747,7 +2747,7 @@ reindexed and only the columns passed-in are recomputed:
     1
 
     >>> brain = get_brain(copper, SETUP_CATALOG)
-    >>> brain.Title, brain.getKeyword
+    >>> brain.Title, str(brain.getKeyword)
     ('Silver', 'Br')
 
 Passing an empty list of columns reindexes all the indexes, but leaves the
@@ -2760,7 +2760,7 @@ metadata untouched:
     1
 
     >>> brain = get_brain(copper, SETUP_CATALOG)
-    >>> brain.Title, brain.getKeyword
+    >>> brain.Title, str(brain.getKeyword)
     ('Silver', 'Br')
 
 The `uid_catalog` is left untouched, cause the UID of an object never changes:
@@ -2786,7 +2786,7 @@ A single name can be passed-in for both the indexes and the columns:
     >>> len(api.get_tool(SETUP_CATALOG)(getKeyword="Sn"))
     1
 
-    >>> get_brain(copper, SETUP_CATALOG).getKeyword
+    >>> str(get_brain(copper, SETUP_CATALOG).getKeyword)
     'Sn'
 
 The object is catalogued directly when the indexes or the columns are

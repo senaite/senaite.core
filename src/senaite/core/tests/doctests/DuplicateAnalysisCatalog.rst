@@ -40,7 +40,7 @@ Functional Helpers:
     ...     catalog = api.get_tool(ANALYSIS_CATALOG)
     ...     query = {"UID": api.get_uid(analysis)}
     ...     brain = catalog(query)[0]
-    ...     return brain.getPrioritySortkey.split(".")[0]
+    ...     return str(brain.getPrioritySortkey).split(".")[0]
 
 Variables:
 

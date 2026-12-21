@@ -48,6 +48,7 @@ from senaite.core.catalog import SampleCatalog
 from senaite.core.catalog import SenaiteCatalog
 from senaite.core.catalog import SetupCatalog
 from senaite.core.catalog import WorksheetCatalog
+from senaite.core.catalog.indexable import set_unicode_indexes
 from senaite.core.config import PROFILE_ID
 from senaite.core.upgrade.utils import temporary_allow_type
 from zope.component import getUtility
@@ -193,6 +194,9 @@ def install(context):
     # Run Installers
     setup_groups(portal)
     remove_default_content(portal)
+    # A new site has no byte strings in its indexes to rewrite, so its
+    # text indexes are unicode from the start
+    set_unicode_indexes(portal)
     # setup catalogs
     setup_portal_catalog(portal)
     setup_core_catalogs(portal)

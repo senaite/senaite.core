@@ -72,7 +72,7 @@ schema = Organisation.schema.copy() + ManagedSchema((
         required=0,
         widget=StringWidget(
             visible={"view": "visible", "edit": "visible"},
-            label=_("IBN"),
+            label=_("IBAN"),
         ),
         validators=("IBANvalidator"),
     ),
