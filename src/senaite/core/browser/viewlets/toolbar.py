@@ -82,7 +82,7 @@ class ToolbarViewletManager(OrderedViewletManager):
     def get_session(self):
         """Returns the plone.session plugin of the site, if any
         """
-        return self.portal.acl_users.get("session")
+        return api.get_portal().acl_users.get("session")
 
     def get_session_timeout(self):
         """Returns the seconds the session cookie of the user lives without
@@ -103,7 +103,8 @@ class ToolbarViewletManager(OrderedViewletManager):
         if session.refresh_interval < 0:
             return 0
         user = api.get_current_user()
-        if self.portal.acl_users.getUserById(user.getId()) is None:
+        acl_users = api.get_portal().acl_users
+        if acl_users.getUserById(user.getId()) is None:
             return 0
         return api.to_int(session.timeout, default=0)
 
