@@ -181,7 +181,7 @@ Let's receive the sample and reject all analyses:
     >>> receive_sample(ar1)
     >>> reject_analyses(ar1)
 
-    >>> map(api.get_review_status, ar1.getAnalyses())
+    >>> map(str, map(api.get_review_status, ar1.getAnalyses()))
     ['rejected', 'rejected', 'rejected']
 
 Now we assign the same profile again:
@@ -190,7 +190,7 @@ Now we assign the same profile again:
 
 The rejected samples should not be re-assigned:
 
-    >>> map(api.get_review_status, ar1.getAnalyses())
+    >>> map(str, map(api.get_review_status, ar1.getAnalyses()))
     ['rejected', 'rejected', 'rejected']
 
 

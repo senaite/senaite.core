@@ -5,6 +5,7 @@ Changelog
 ------------------
 
 - #3136 Apply the automatic log-off when it is changed from the setup view
+- #3124 Keep the keys of a text index of a catalog in unicode
 - #3133 Use ULOQ in the upper quantification limit validation message
 - #3126 Show only the real changes in the audit log diff
 - #3025 Fix calculation test results and parameter updates

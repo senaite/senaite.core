@@ -24,6 +24,9 @@ import six
 from six.moves.urllib.parse import unquote_plus
 
 from bika.lims.api import APIError
+from BTrees.IIBTree import IITreeSet
+from BTrees.IOBTree import IOBTree
+from BTrees.OOBTree import OOBTree
 from bika.lims.api import get_portal
 from bika.lims.api import get_request
 from bika.lims.api import get_tool
@@ -33,6 +36,7 @@ from Products.CMFPlone.UnicodeSplitter import Splitter
 from Products.ZCatalog.interfaces import IZCatalog
 from Products.ZCTextIndex.ZCTextIndex import PLexicon
 from senaite.core import logger
+from senaite.core.catalog.indexable import to_unicode
 from zExceptions import NotFound
 from ZODB._compat import cPickle
 from ZODB.POSException import POSKeyError
@@ -184,6 +188,67 @@ def add_zc_text_index(catalog, index, lex_id="Lexicon", indexed_attrs=None):
 
     catalog.addIndex(index, "ZCTextIndex", extra)
     return True
+
+
+def merge_index_rows(first, second):
+    """Return the documents of both rows of an index in a single set
+
+    :param first: documents of a row, a set or a single document id
+    :param second: documents of another row
+    :returns: IITreeSet with the documents of both
+    """
+    row = IITreeSet()
+    for documents in (first, second):
+        if isinstance(documents, int):
+            row.insert(documents)
+        else:
+            row.update(documents)
+    return row
+
+
+def convert_index_keys_to_unicode(catalog, index):
+    """Rewrite the keys of a text index as unicode
+
+    The documents are in the index already, only the type of their keys is
+    not the one we want. Moving them into a fresh BTree costs no object
+    access at all, where a reindex would load every object of the catalog
+    to arrive at the very same keys.
+
+    Two keys that only differ in their type end up as one, their documents
+    are merged.
+
+    :param catalog: Catalog object
+    :param index: Index id
+    :returns: the number of keys that were rewritten
+    """
+    catalog = get_catalog(catalog)
+    index = catalog.Indexes.get(index)
+    if index is None:
+        return 0
+
+    rewritten = 0
+    forward = OOBTree()
+    for key, documents in index._index.items():
+        if isinstance(key, bytes):
+            rewritten += 1
+        new_key = to_unicode(key)
+        known = forward.get(new_key)
+        if known is None:
+            forward[new_key] = documents
+        else:
+            forward[new_key] = merge_index_rows(known, documents)
+
+    reverse = IOBTree()
+    for document, keys in index._unindex.items():
+        reverse[document] = to_unicode(keys)
+
+    index._index = forward
+    index._unindex = reverse
+    # `_length` counts the distinct keys, and merged ones are gone
+    index._length.set(len(forward))
+    index._increment_counter()
+
+    return rewritten
 
 
 def reindex_index(catalog, index):

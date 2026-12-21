@@ -58,12 +58,17 @@ from senaite.core.api.catalog import del_column
 from senaite.core.api.catalog import del_index
 from senaite.core.api.catalog import get_loaded_object
 from senaite.core.api.catalog import get_loaded_object_by_path
+from senaite.core.api.catalog import convert_index_keys_to_unicode
 from senaite.core.api.catalog import reindex_index
 from senaite.core.catalog import ANALYSIS_CATALOG
 from senaite.core.catalog import ATTACHMENTS_CATALOG
 from senaite.core.catalog import CONTACT_CATALOG
 from senaite.core.catalog import REPORT_CATALOG
 from senaite.core.catalog import SAMPLE_CATALOG
+from senaite.core.catalog.indexable import STRUCTURAL_NAMES
+from senaite.core.catalog.indexable import TEXT_INDEX_TYPES
+from senaite.core.catalog.indexable import has_unicode_indexes
+from senaite.core.catalog.indexable import set_unicode_indexes
 from senaite.core.catalog import SETUP_CATALOG
 from senaite.core.catalog import WORKSHEET_CATALOG
 from senaite.core.catalog.analysis_catalog import INDEXES as ANALYSIS_INDEXES
@@ -612,6 +617,10 @@ def upgrade(tool):
     logger.info("Upgrading {0}: {1} -> {2}".format(product, ver_from, version))
 
     # -------- ADD YOUR STUFF BELOW --------
+
+    # Before the steps that migrate content: they reindex what they
+    # migrate and raise on an index with non-ascii byte strings
+    index_text_as_unicode(tool)
 
     logger.info("{0} upgraded to version {1}".format(product, version))
     return True
@@ -3056,43 +3065,16 @@ def setup_sample_labels(tool):
 
 @upgradestep(product, version)
 def reindex_client_title(tool):
-    """Reindex getClientTitle in the sample catalog with unicode keys
+    """Does nothing, `index_text_as_unicode` rewrites getClientTitle
 
-    getClientTitle is now normalized to unicode by an indexer adapter so the
-    FieldIndex can be queried with non-ASCII values (e.g. accented client
-    names) without raising a UnicodeDecodeError on Python 2.
-
-    The index BTree must be cleared *before* reindexing. `manage_reindexIndex`
-    and a plain per-object reindex both only re-catalog each object, so a
-    unicode key gets inserted into an index that still holds the old
-    byte-string keys, and comparing the two key types raises a
-    UnicodeDecodeError. With the index emptied first, each object repopulates
-    it with unicode keys only.
-
-    Only the getClientTitle metadata column is refreshed (via the partial
-    update_metadata support in BaseCatalog) instead of recomputing the whole
-    record, which would re-run expensive accessors like getProgress and
-    getAnalysesNum on every sample.
+    This step used to clear the index and reindex every sample so that the
+    keys of getClientTitle became unicode. `index_text_as_unicode`
+    (2777 -> 2778) does that for every index that needs it, and without
+    loading an object, so by the time an upgrade is through there is
+    nothing left here to do. The step stays for the chain of versions.
     """
-    catalog = api.get_tool(SAMPLE_CATALOG)
-
-    # Clear the index BTree so the old byte-string keys are dropped; the
-    # per-object reindex below then fills it with unicode keys only.
-    catalog._catalog.getIndex("getClientTitle").clear()
-
-    brains = catalog(portal_type="AnalysisRequest")
-    total = len(brains)
-    logger.info("Reindexing getClientTitle of %s samples ..." % total)
-    for num, brain in enumerate(brains):
-        if num and num % 1000 == 0:
-            logger.info("Reindexed %s/%s samples ..." % (num, total))
-        obj = get_loaded_object(brain)
-        if obj is None:
-            continue
-        catalog.catalog_object(obj, api.get_path(obj),
-                               idxs=["getClientTitle"],
-                               update_metadata=["getClientTitle"])
-    logger.info("Reindexing getClientTitle [DONE]")
+    logger.info("Reindexing getClientTitle: nothing to do, the keys are "
+                "rewritten by the upgrade step to 2778")
 
 
 @upgradestep(product, version)
@@ -3945,6 +3927,90 @@ def take_laboratory_snapshot(tool):
         laboratory, comments="Base of the audit log of the Laboratory")
     reindex_auditlog_object(laboratory)
     logger.info("Taking a snapshot of the Laboratory [DONE]")
+
+
+def index_text_as_unicode(tool):
+    """Rewrite the keys of the text indexes that hold byte strings
+
+    The value of an Archetypes accessor is a byte string, the one of a
+    Dexterity field is unicode, so an index could end up with keys of both
+    types. Comparing them inside a BTree makes Python 2 decode the bytes as
+    ascii, which raises on every key that holds a non-ASCII character.
+
+    The documents are in the index already, so the keys are rewritten in
+    place, without loading a single object. From there on the index is
+    unicode and stays that way, see `senaite.core.catalog.indexable`.
+
+    Every text index that still holds a byte string is rewritten, the plain
+    ascii ones included: the wrapper hands out unicode from now on, so an
+    index left as byte strings would raise on the first value with an
+    umlaut.
+
+    This has to run before the steps that migrate content to Dexterity.
+    They reindex what they migrate, and an index that still holds non-ascii
+    byte strings raises there, not here. The upgrade to 2.7.0 therefore
+    calls it first, and a step of its own runs it for the sites that are
+    past that point. Going through the keys of every index takes minutes on
+    a large database, so it leaves a mark on the portal and returns right
+    away where that mark is set.
+    """
+    portal = api.get_portal()
+    if has_unicode_indexes(portal):
+        logger.info("Text indexes are unicode already, skipping")
+        return
+    for catalog in portal.objectValues():
+        if not ISenaiteCatalogObject.providedBy(catalog):
+            continue
+        for index in get_indexes_with_bytes(catalog):
+            logger.info("Rewriting the keys of %s of %s ..." % (
+                index, catalog.getId()))
+            keys = convert_index_keys_to_unicode(catalog, index)
+            logger.info("Rewriting the keys of %s of %s: %s keys [DONE]" % (
+                index, catalog.getId(), keys))
+    set_unicode_indexes(portal)
+
+
+def get_indexes_with_bytes(catalog):
+    """Returns the ids of the text indexes of the catalog whose keys are
+    not safe to compare
+
+    Two of them are not: an index that holds a byte string with a non-ASCII
+    character, which raises today, and one that holds both types, where the
+    first value with an umlaut lands on the wrong side of the comparison.
+    Every index that still holds a byte string is rewritten, the plain ascii
+    ones included. Leaving those alone looks cheaper and is a trap: the
+    wrapper of `senaite.core.catalog.indexable` hands out unicode, so the
+    first value with an umlaut would meet ascii byte strings in the BTree
+    and raise.
+
+    The ones the catalog keeps track of its objects with are left out, their
+    type is not ours to change. They are the same ones the wrapper of
+    `senaite.core.catalog.indexable` keeps its hands off.
+
+    :param catalog: the catalog to look at
+    :returns: list of index ids
+    """
+    indexes = []
+    for index in catalog.Indexes.objectValues():
+        if index.getId() in STRUCTURAL_NAMES:
+            continue
+        if index.__class__.__name__ not in TEXT_INDEX_TYPES:
+            continue
+        if has_bytes_keys(index):
+            indexes.append(index.getId())
+    return indexes
+
+
+def has_bytes_keys(index):
+    """Whether any key of the index is a byte string
+
+    :param index: the index to look at
+    :returns: True when the index has to be rewritten
+    """
+    for key in getattr(index, "_index", {}).keys():
+        if isinstance(key, bytes):
+            return True
+    return False
 
 
 def reapply_auto_log_off(tool):
