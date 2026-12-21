@@ -79,6 +79,101 @@ jobs:
         run: |
           ./bin/test -s senaite.core.tests
 
+  # Runs the tests of add-ons against the core under test, so that a change
+  # that breaks an add-on shows up on its own pull request, not when the
+  # add-on is pushed next. The add-ons build on core's `buildout.base.cfg`,
+  # which checks out core 2.x: the `fs` source of mr.developer makes them use
+  # the checkout of this core instead.
+  addons:
+    name: test ${{ matrix.addon }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        addon:
+          - senaite.storage
+    steps:
+
+      # The add-on at its 2.x, or at a branch named like the branch of this
+      # pull request, so that a core change and the add-on fix it needs are
+      # tested together
+      - name: Pick the add-on branch
+        id: ref
+        run: |
+          ref=2.x
+          head="${{ github.head_ref }}"
+          if [ -n "$head" ] && git ls-remote --exit-code --heads \
+              "https://github.com/senaite/${{ matrix.addon }}" "$head"; then
+            ref="$head"
+          fi
+          echo "Testing ${{ matrix.addon }} at $ref"
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout the add-on
+        uses: actions/checkout@v4
+        with:
+          repository: senaite/${{ matrix.addon }}
+          ref: ${{ steps.ref.outputs.ref }}
+
+      # Where mr.developer would check out core
+      - name: Checkout this core
+        uses: actions/checkout@v4
+        with:
+          path: src/senaite.core
+
+      - name: Cache pyenv Python builds
+        uses: actions/cache@v4
+        with:
+          path: ~/.pyenv
+          key: pyenv-2.7.18-${{ runner.os }}
+          restore-keys: |
+            pyenv-2.7.18-
+
+      - name: Install dependencies
+        run: |
+          sudo apt update
+          sudo apt install -y make build-essential libssl-dev \
+              zlib1g-dev libbz2-dev libreadline-dev libsqlite3-dev \
+              wget curl llvm libncurses5-dev xz-utils tk-dev libxml2-dev \
+              libxmlsec1-dev libffi-dev liblzma-dev
+
+      - name: Install pyenv
+        run: |
+          if [ ! -d "$HOME/.pyenv" ]; then
+            curl https://pyenv.run | bash
+          fi
+
+      - name: Install Python 2.7 with pyenv (if not cached)
+        run: |
+          export PYENV_ROOT="$HOME/.pyenv"
+          export PATH="$PYENV_ROOT/bin:$PATH"
+          eval "$(pyenv init --path)"
+          pyenv install 2.7.18 || true  # Avoid reinstalling if already cached
+          pyenv global 2.7.18
+
+      - name: Cache eggs
+        uses: actions/cache@v4
+        with:
+          key: eggs-cache-${{ matrix.addon }}-${{ hashFiles('buildout.cfg', 'requirements.txt') }}
+          path: |
+            eggs/
+
+      - name: Install dependencies and setup virtualenv
+        run: |
+          export PYENV_ROOT="$HOME/.pyenv"
+          export PATH="$PYENV_ROOT/bin:$PATH"
+          eval "$(pyenv init --path)"
+          pip install virtualenv
+          virtualenv -p `which python` .
+          ./bin/pip install --upgrade pip
+          ./bin/pip install -r requirements.txt
+          ./bin/buildout -N -t 3 annotate "sources:senaite.core=fs senaite.core"
+          ./bin/buildout -N -t 3 "sources:senaite.core=fs senaite.core"
+
+      - name: Run tests
+        run: |
+          ./bin/test -s ${{ matrix.addon }}
+
   build-javascript:
     runs-on: ubuntu-latest
     steps:
