@@ -63,7 +63,12 @@ Translate the tooltips into Spanish, as the Spanish catalog does:
     ...         u"Quitar este an\xe1lisis del filtro",
     ... })
     >>> gsm.registerUtility(spanish, ITranslationDomain, name="senaite.core")
-    >>> request.environ["HTTP_ACCEPT_LANGUAGE"] = "es"
+
+Switch the language of the request to Spanish, as when the user picks it:
+
+    >>> binding = request.get("LANGUAGE_TOOL")
+    >>> original_language = binding.LANGUAGE
+    >>> binding.LANGUAGE = "es"
 
 The inactive chip carries the Spanish tooltip:
 
@@ -89,7 +94,7 @@ Restore the original translations and language:
 
     >>> gsm.registerUtility(original_domain, ITranslationDomain,
     ...                     name="senaite.core")
-    >>> del request.environ["HTTP_ACCEPT_LANGUAGE"]
+    >>> binding.LANGUAGE = original_language
     >>> chip = view.render_keyword_filter_chip("Fe", [])
     >>> u'title="Filter samples by this analysis"' in chip
     True
