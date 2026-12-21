@@ -20,7 +20,7 @@ Imports:
     >>> from bika.lims import api
     >>> from senaite.core.browser.samples.view import SamplesView
     >>> from zope.component import getGlobalSiteManager
-    >>> from zope.component import getUtility
+    >>> from zope.component import queryUtility
     >>> from zope.i18n.interfaces import ITranslationDomain
     >>> from zope.i18n.simpletranslationdomain import SimpleTranslationDomain
 
@@ -55,7 +55,7 @@ Chips with a non-ASCII translation
 Translate the tooltips into Spanish, as the Spanish catalog does:
 
     >>> gsm = getGlobalSiteManager()
-    >>> original_domain = getUtility(ITranslationDomain, name="senaite.core")
+    >>> original_domain = queryUtility(ITranslationDomain, name="senaite.core")
     >>> spanish = SimpleTranslationDomain("senaite.core", {
     ...     ("es", u"Filter samples by this analysis"):
     ...         u"Filtrar muestras por este an\xe1lisis",
@@ -92,8 +92,11 @@ A keyword given as a byte string is rendered as well:
 
 Restore the original translations and language:
 
-    >>> gsm.registerUtility(original_domain, ITranslationDomain,
-    ...                     name="senaite.core")
+    >>> gsm.unregisterUtility(spanish, ITranslationDomain, name="senaite.core")
+    True
+    >>> if original_domain is not None:
+    ...     gsm.registerUtility(original_domain, ITranslationDomain,
+    ...                         name="senaite.core")
     >>> binding.LANGUAGE = original_language
     >>> chip = view.render_keyword_filter_chip("Fe", [])
     >>> u'title="Filter samples by this analysis"' in chip
