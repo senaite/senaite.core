@@ -34,6 +34,7 @@ from Products.CMFPlone.utils import base_hasattr
 from Products.CMFPlone.utils import safe_callable
 from Products.ZCatalog.ZCatalog import ZCatalog
 from senaite.core import logger
+from senaite.core.catalog.indexable import AlignedIndexableObject
 from senaite.core.interfaces import ISenaiteCatalogObject
 from zope.component import queryMultiAdapter
 from zope.interface import implementer
@@ -116,20 +117,43 @@ class BaseCatalog(CatalogTool):
         any index* (instead of ZCatalog's "all indexes"), so a caller can
         refresh metadata columns without reindexing.
         """
+        wrapped = self.wrap_object(object)
+
         if not isinstance(update_metadata, (list, tuple, set)):
             return CatalogTool.catalog_object(
-                self, object, uid=uid, idxs=idxs,
+                self, wrapped, uid=uid, idxs=idxs,
                 update_metadata=update_metadata, pghandler=pghandler)
 
         columns = [col for col in update_metadata if col]
         # Only reindex when specific indexes were requested.
         if idxs:
             CatalogTool.catalog_object(
-                self, object, uid=uid, idxs=idxs, update_metadata=0,
+                self, wrapped, uid=uid, idxs=idxs, update_metadata=0,
                 pghandler=pghandler)
         if columns:
             self.refresh_catalog_metadata(object, uid, columns)
         return None
+
+    def wrap_object(self, object):
+        """Return the object wrapped for indexing
+
+        On top of the wrapper of `plone.indexer`, which lets the indexer
+        adapters provide the values, the keys of the text indexes are kept
+        unicode. See `senaite.core.catalog.indexable`.
+
+        :param object: the object to index
+        :returns: the wrapped object
+        """
+        if isinstance(object, AlignedIndexableObject):
+            return object
+
+        wrapped = object
+        if not IIndexableObject.providedBy(object):
+            wrapper = queryMultiAdapter((object, self), IIndexableObject)
+            if wrapper is not None:
+                wrapped = wrapper
+
+        return AlignedIndexableObject(wrapped, self)
 
     def refresh_catalog_metadata(self, object, uid, columns):
         """Recompute only `columns` in the stored metadata record of `object`
@@ -147,11 +171,7 @@ class BaseCatalog(CatalogTool):
             return
 
         # Wrap so plone.indexer adapters provide the metadata values
-        wrapped = object
-        if not IIndexableObject.providedBy(object):
-            wrapper = queryMultiAdapter((object, self), IIndexableObject)
-            if wrapper is not None:
-                wrapped = wrapper
+        wrapped = self.wrap_object(object)
 
         record = zcatalog.data.get(rid)
         if record is None:

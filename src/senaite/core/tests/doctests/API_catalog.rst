@@ -435,3 +435,123 @@ A step without damaged objects lists nothing:
     []
 
     >>> logger.removeHandler(messages)
+
+
+Merge the documents of two rows of an index
+...........................................
+
+A row of an index holds the documents found under one key, either as a set
+or, in an index written by an older Zope, as a single document id:
+
+    >>> from BTrees.IIBTree import IITreeSet
+    >>> list(capi.merge_index_rows(IITreeSet((1, 2)), IITreeSet((2, 3))))
+    [1, 2, 3]
+
+    >>> list(capi.merge_index_rows(1, IITreeSet((2, ))))
+    [1, 2]
+
+    >>> list(capi.merge_index_rows(1, 2))
+    [1, 2]
+
+
+Rewrite the keys of a text index as unicode
+...........................................
+
+The keys of a FieldIndex are whatever the object returned, a byte string
+for an Archetypes field and unicode for a Dexterity one. Python 2 compares
+the two by decoding the bytes as ascii, which raises as soon as one of them
+holds an umlaut, so an index is better off with one type throughout.
+
+The documents are in the index already, so the keys can be rewritten in
+place, without loading a single object. Let us put byte strings into an
+index of the setup catalog:
+
+    >>> catalog = capi.get_catalog(SETUP_CATALOG)
+    >>> index = catalog.Indexes["sampletype_title"]
+    >>> index.clear()
+    >>> index._index[b"B\xc3\xbchne"] = IITreeSet((1, ))
+    >>> index._index[b"Platte"] = IITreeSet((2, ))
+    >>> index._unindex[1] = b"B\xc3\xbchne"
+    >>> index._unindex[2] = b"Platte"
+    >>> index._length.set(2)
+
+    >>> sorted(index._index.keys())
+    ['B\xc3\xbchne', 'Platte']
+
+Rewriting returns the number of keys it had to touch:
+
+    >>> capi.convert_index_keys_to_unicode(catalog, "sampletype_title")
+    2
+
+    >>> sorted(index._index.keys())
+    [u'B\xfchne', u'Platte']
+
+The documents stay where they are, and so does the count of keys:
+
+    >>> list(index._index[u"B\xfchne"])
+    [1]
+    >>> index.indexSize()
+    2
+    >>> index.numObjects()
+    2
+
+The reverse index is rewritten as well, it is what an index looks up when a
+document is removed:
+
+    >>> index._unindex[1]
+    u'B\xfchne'
+
+Running it again changes nothing, the keys are unicode already:
+
+    >>> capi.convert_index_keys_to_unicode(catalog, "sampletype_title")
+    0
+
+An index that does not exist is no error:
+
+    >>> capi.convert_index_keys_to_unicode(catalog, "no_such_index")
+    0
+
+    >>> index.clear()
+
+
+Hand out unicode once the indexes are unicode
+.............................................
+
+When a text index is indexed, the catalog wraps the object and hands out its
+values as unicode, so that an index keeps one type. That only holds once the
+upgrade has rewritten the byte strings of the indexes: before, unicode would
+raise in an index that still holds a non-ascii byte string. The upgrade
+leaves a mark on the portal, and a new site gets it on install:
+
+    >>> from senaite.core.catalog.indexable import AlignedIndexableObject
+    >>> from senaite.core.catalog.indexable import has_unicode_indexes
+    >>> from senaite.core.catalog.indexable import set_unicode_indexes
+    >>> from senaite.core.catalog.indexable import UNICODE_INDEXES_KEY
+    >>> from zope.annotation.interfaces import IAnnotations
+
+    >>> has_unicode_indexes(portal)
+    True
+
+An object whose value is a byte string:
+
+    >>> class Indexable(object):
+    ...     sampletype_title = b"B\xc3\xbchne"
+
+With the mark the wrapper hands out unicode:
+
+    >>> AlignedIndexableObject(Indexable(), catalog).sampletype_title
+    u'B\xfchne'
+
+Without it the value goes into the index as it is, just as before the
+upgrade:
+
+    >>> del IAnnotations(portal)[UNICODE_INDEXES_KEY]
+    >>> has_unicode_indexes(portal)
+    False
+
+    >>> AlignedIndexableObject(Indexable(), catalog).sampletype_title
+    'B\xc3\xbchne'
+
+    >>> set_unicode_indexes(portal)
+    >>> has_unicode_indexes(portal)
+    True
