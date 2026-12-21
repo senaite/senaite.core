@@ -79,6 +79,39 @@ class ToolbarViewletManager(OrderedViewletManager):
         viewlet.update()
         return viewlet
 
+    def get_session(self):
+        """Returns the plone.session plugin of the site, if any
+        """
+        return self.portal.acl_users.get("session")
+
+    def get_session_timeout(self):
+        """Returns the seconds the session cookie of the user lives without
+        being renewed, for the countdown of the automatic log-off
+
+        Nothing is counted down (0) when the automatic log-off is disabled,
+        when the plugin does not renew the cookie (`refresh_interval` below
+        zero), or when the user is not signed in with the session cookie of
+        the site: basic authentication, a user of the Zope root, which is
+        never logged off, or an anonymous user still sending an expired
+        cookie.
+        """
+        session = self.get_session()
+        if session is None:
+            return 0
+        if session.cookie_name not in self.request.cookies:
+            return 0
+        if session.refresh_interval < 0:
+            return 0
+        user = api.get_current_user()
+        if self.portal.acl_users.getUserById(user.getId()) is None:
+            return 0
+        return api.to_int(session.timeout, default=0)
+
+    def get_session_refresh_url(self):
+        """Returns the URL that renews the session cookie
+        """
+        return "{}/refresh".format(self.get_session().absolute_url())
+
     def get_toolbar_logo(self):
         """Return the toolbar logo
         """

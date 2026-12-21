@@ -100,6 +100,14 @@ msgstr ""
 msgid "Loading navigation..."
 msgstr ""
 
+# senaite.core: Countdown of the automatic log-off — toolbar tooltip / aria-label
+msgid "Your session expires in 1 minute if you stay inactive"
+msgstr ""
+
+# senaite.core: Countdown of the automatic log-off — toolbar tooltip / aria-label
+msgid "Your session expires in ${minutes} minutes if you stay inactive"
+msgstr ""
+
 
 # senaite.app.listing: Saved filter presets — toggle title + menu header
 msgid "Saved filters"
