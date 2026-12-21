@@ -346,6 +346,63 @@ A scalar change is reported as a single `scalar` line with `before`/`after`:
    ('scalar', 'Not set', 'rb@ridingbytes.com')
 
 
+Fields left out of a diff
+.........................
+
+A computed field mirrors another field, e.g. `SampleTypeTitle` and
+`SampleTypeUID` mirror `SampleType`. Compared as they are, a single change
+of the sample type would show up three times. The default metadata of
+Plone, e.g. `creators` or `language`, are of no use in the audit log
+either. `get_diff_skip_keys` returns the keys to leave out:
+
+   >>> skip = get_diff_skip_keys(sample)
+   >>> sorted(key for key in skip if key.startswith("SampleType"))
+   ['SampleTypeTitle', 'SampleTypeUID']
+
+   >>> "creators" in skip, "language" in skip
+   (True, True)
+
+The values of the ID server are a state read from its storage when the
+snapshot of the setup is taken, not a setting, and left out as well:
+
+   >>> "IDServerValues" in skip
+   True
+
+   >>> "SampleType" in skip
+   False
+
+A name of that list only counts when the field behind it is the one of
+Plone. A sample point brings a `location` field of its own, and a change
+of that one belongs in the audit log:
+
+   >>> samplepoint = api.create(
+   ...     setup.samplepoints, "SamplePoint", title="Well")
+   >>> "location" in get_diff_skip_keys(samplepoint)
+   False
+
+   >>> "location" in get_diff_skip_keys(sample)
+   True
+
+The creation and the modification date stay in the diff:
+
+   >>> "creation_date" in skip, "modification_date" in skip
+   (False, False)
+
+`compare_snapshots` takes them with `skip`:
+
+   >>> before = {"SampleType": "uid-water", "SampleTypeTitle": "Water",
+   ...           "SampleTypeUID": "uid-water", "creators": ["admin"],
+   ...           "modification_date": "1"}
+   >>> after = {"SampleType": "uid-milk", "SampleTypeTitle": "Milk",
+   ...          "SampleTypeUID": "uid-milk", "modification_date": "2"}
+
+   >>> sorted(compare_snapshots(before, after, raw=True))
+   ['SampleType', 'SampleTypeTitle', 'SampleTypeUID', 'creators', 'modification_date']
+
+   >>> sorted(compare_snapshots(before, after, raw=True, skip=skip))
+   ['SampleType', 'modification_date']
+
+
 Record and DataGrid fields
 ..........................
 
@@ -363,18 +420,107 @@ snapshots directly to `compare_snapshots` to illustrate this:
 
    >>> rec = compare_snapshots(before, after, raw=False)
 
-The first row changed its `value` from 1 to 9, reported as a labeled row group
-with a nested scalar change (the unchanged second row is omitted):
+The rows are matched by their `keyword`, which labels them. The row `F1`
+changed its `value` from 1 to 9, reported as a labeled row group with a
+nested scalar change (the unchanged row `F2` is omitted):
 
    >>> [(l["kind"], l["indent"], str(l["label"]) if l["label"] else None,
    ...   str(l["before"]) if l["before"] else None,
    ...   str(l["after"]) if l["after"] else None) for l in rec["Interims"]]
-   [('group', 0, 'Row 1', None, None), ('scalar', 1, 'value', '1', '9'), ('added', 0, 'Row 3', None, None)]
+   [('group', 0, 'F1', None, None), ('scalar', 1, 'value', '1', '9'), ('added', 0, 'F3', None, None)]
 
-The added third row carries a compact summary of its values:
+The added row `F3` is one line with its values; its keyword is the label
+already and not repeated:
 
-   >>> str([l for l in rec["Interims"] if l["kind"] == "added"][0]["value"])
-   'keyword=F3; value=3'
+   >>> [(str(l["label"]), str(l["value"]))
+   ...  for l in rec["Interims"] if l["kind"] == "added"]
+   [('F3', 'value=3')]
+
+A row inserted in the middle is reported as added, and the rows below it
+are not compared with their neighbours:
+
+   >>> before = {"ResultsRange": [
+   ...     {"keyword": "Cu", "min": "1", "max": "2"},
+   ...     {"keyword": "Fe", "min": "3", "max": "4"}]}
+   >>> after = {"ResultsRange": [
+   ...     {"keyword": "Au", "min": "5", "max": "6"},
+   ...     {"keyword": "Cu", "min": "1", "max": "2"},
+   ...     {"keyword": "Fe", "min": "3", "max": "4"}]}
+
+   >>> rec = compare_snapshots(before, after, raw=False)
+   >>> [(l["kind"], l["indent"], str(l["label"])) for l in rec["ResultsRange"]]
+   [('added', 0, 'Au')]
+
+The rows of an ID formatting are matched by their portal type:
+
+   >>> before = {"IDFormatting": [
+   ...     {"portal_type": "Batch", "form": "B-{seq:03d}"},
+   ...     {"portal_type": "Worksheet", "form": "WS-{seq:03d}"}]}
+   >>> after = {"IDFormatting": [
+   ...     {"portal_type": "SamplePoint", "form": "SP-{seq:03d}"},
+   ...     {"portal_type": "Batch", "form": "B{year}-{seq:06d}"},
+   ...     {"portal_type": "Worksheet", "form": "WS-{seq:03d}"}]}
+
+   >>> rec = compare_snapshots(before, after, raw=False)
+   >>> [(l["kind"], l["indent"], str(l["label"])) for l in rec["IDFormatting"]]
+   [('added', 0, 'SamplePoint'), ('group', 0, 'Batch'), ('scalar', 1, 'form')]
+
+Rows without such a key are matched by their position:
+
+   >>> before = {"Rows": [{"name": "a"}, {"name": "b"}]}
+   >>> after = {"Rows": [{"name": "a"}, {"name": "c"}]}
+
+   >>> rec = compare_snapshots(before, after, raw=False)
+   >>> [(l["kind"], str(l["label"]) if l["label"] else None)
+   ...  for l in rec["Rows"]]
+   [('group', 'Row 2'), ('scalar', 'name')]
+
+
+Text over several lines
+.......................
+
+A text over several lines, e.g. an email body, is compared line by line.
+Only the lines that changed are listed, in their order. A line that was
+replaced shows its text before and after:
+
+   >>> before = {"Body": "Dear Sir,\nplease find the report.\nRegards"}
+   >>> after = {"Body": "Dear Madam,\nplease find the report.\nRegards"}
+
+   >>> rec = compare_snapshots(before, after, raw=False)
+   >>> [(l["kind"], str(l["before"]), str(l["after"])) for l in rec["Body"]]
+   [('scalar', 'Dear Sir,', 'Dear Madam,')]
+
+Lines that were added or removed are listed as such:
+
+   >>> before = {"Body": "Dear Sir,\nRegards"}
+   >>> after = {"Body": "Dear Sir,\nplease find the report.\nRegards"}
+
+   >>> rec = compare_snapshots(before, after, raw=False)
+   >>> [(l["kind"], str(l["value"])) for l in rec["Body"]]
+   [('added', 'please find the report.')]
+
+A date and time is shown in the localized long format, like everywhere
+else in the user interface:
+
+   >>> from senaite.core.api import dtime
+   >>> before = {"DateSampled": "2026-12-10T09:17:00+01:00"}
+   >>> after = {"DateSampled": "2026-12-11T09:17:00+01:00"}
+
+   >>> line = compare_snapshots(before, after)["DateSampled"][0]
+   >>> expected = dtime.to_localized_time(
+   ...     dtime.to_DT("2026-12-11T09:17:00+01:00"), long_format=True)
+   >>> line["after"] == expected
+   True
+
+   >>> "T09:17" in line["after"]
+   False
+
+A text on a single line stays a before and after value:
+
+   >>> rec = compare_snapshots({"Title": "Lab A"}, {"Title": "Lab B"})
+   >>> line = rec["Title"][0]
+   >>> line["kind"], str(line["before"]), str(line["after"])
+   ('scalar', 'Lab A', 'Lab B')
 
 
 Pause and Resume Snapshots
@@ -456,6 +602,28 @@ is also not displayed:
 
     >>> IAuditable.providedBy(sample)
     False
+
+
+Snapshot column of the audit log
+................................
+
+The audit log shows a snapshot as JSON. Files embedded as data URIs, e.g.
+a logo in an email template, are shortened to their header and size:
+
+   >>> from senaite.core.browser.auditlog import shorten_data_uris
+   >>> logo = "data:image/png;base64," + "A" * 4096
+   >>> data = shorten_data_uris({"Body": '<img src="' + logo + '" />', "Count": 1})
+   >>> str(data["Body"])
+   '<img src="data:image/png;base64,... (3 KB)" />'
+
+   >>> data["Count"]
+   1
+
+Text after a data URI stays as it is:
+
+   >>> data = shorten_data_uris({"Body": logo + "== and more text"})
+   >>> str(data["Body"])
+   'data:image/png;base64,... (3 KB) and more text'
 
 
 Laboratory
