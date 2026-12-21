@@ -519,7 +519,7 @@ def cmd_upload(args):
 
 
 def cmd_sources(args):
-    """Reports the strings each new source adds and removes, compared with
+    """Lists the strings each new source adds and removes, compared with
     the source in Transifex. Strings removed from the source lose their
     translations in Transifex once it is pushed
     """
@@ -538,6 +538,8 @@ def cmd_sources(args):
         removed = sorted(set(old.by_msgid) - set(new.by_msgid))
         echo(u"{}: {} strings, {} added, {} removed".format(
             source, len(new.by_msgid), len(added), len(removed)))
+        for msgid in added:
+            echo(u"  added:   '{}'".format(short(msgid)))
         for msgid in removed:
             echo(u"  removed: '{}'".format(short(msgid)))
 
