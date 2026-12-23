@@ -245,3 +245,109 @@ Without that query the primary takes their place, as before:
     >>> view = SamplesView(portal, request)
     >>> visible_ids([part1, part2])
     ['water-0001']
+
+
+Root samples are searched directly
+..................................
+
+Replacing partitions by their primary sample needs all results of the
+query. The listing avoids that when the catalog finds the same samples on
+its own: it loads the partitions the query finds and asks the catalog for
+root samples only, so that only the samples of the current page are loaded.
+
+Two samples without partitions:
+
+    >>> single1 = create_analysisrequest(client, request, values,
+    ...                                  [service.UID()])
+    >>> single2 = create_analysisrequest(client, request, values,
+    ...                                  [service.UID()])
+    >>> all_ids = sorted(map(api.get_id, [primary, single1, single2]))
+
+The filter for all samples finds the partitions and their primary sample.
+The results of the catalog are kept, they are loaded when they are accessed:
+
+    >>> from ZTUtils.Lazy import Lazy
+    >>> request.form[state_key] = "all"
+    >>> view = SamplesView(portal, request)
+    >>> view.get_unmatched_roots()
+    []
+    >>> view.get_root_samples_query()
+    {'isRootAncestor': True}
+    >>> brains = view.search()
+    >>> isinstance(brains, Lazy)
+    True
+    >>> sorted(map(api.get_id, brains)) == all_ids
+    True
+
+The primary sample is published, one of its partitions is not. The active
+samples find that partition, but not its primary sample, which is listed in
+place of the partition. All results are processed then:
+
+    >>> request.form[state_key] = "default"
+    >>> view = SamplesView(portal, request)
+    >>> map(api.get_id, view.get_unmatched_roots())
+    ['water-0001']
+    >>> view.get_root_samples_query() is None
+    True
+    >>> brains = view.search()
+    >>> isinstance(brains, list)
+    True
+    >>> sorted(map(api.get_id, brains)) == all_ids
+    True
+
+No partition is searched for when the query is restricted to primary samples
+already, e.g. for a client contact with the partitions hidden:
+
+    >>> view = SamplesView(portal, request)
+    >>> view.contentFilter["isRootAncestor"] = True
+    >>> view.get_unmatched_roots()
+    []
+
+The filter for published samples hides a sample with a partition in
+progress. The catalog is asked to leave it out:
+
+    >>> set_state(single1, "published")
+    >>> request.form[state_key] = "published"
+    >>> view = SamplesView(portal, request)
+    >>> view.get_unfinished_root_uids() == [api.get_uid(primary)]
+    True
+    >>> query = view.get_root_samples_query()
+    >>> query == {
+    ...     "isRootAncestor": True,
+    ...     "UID": {"not": [api.get_uid(primary)]}}
+    True
+    >>> brains = view.search()
+    >>> isinstance(brains, Lazy)
+    True
+    >>> map(api.get_id, brains) == [api.get_id(single1)]
+    True
+
+Without a partition in progress the sample is listed again:
+
+    >>> set_state(part2, "published")
+    >>> view = SamplesView(portal, request)
+    >>> view.get_unfinished_root_uids()
+    []
+    >>> view.get_root_samples_query()
+    {'isRootAncestor': True}
+    >>> brains = view.search()
+    >>> isinstance(brains, Lazy)
+    True
+    >>> published_ids = sorted(map(api.get_id, [primary, single1]))
+    >>> sorted(map(api.get_id, brains)) == published_ids
+    True
+
+A cancelled primary sample with published partitions is not found by the
+query, but listed in place of its partitions. All results are processed:
+
+    >>> set_state(primary, "cancelled")
+    >>> view = SamplesView(portal, request)
+    >>> map(api.get_id, view.get_unmatched_roots())
+    ['water-0001']
+    >>> view.get_root_samples_query() is None
+    True
+    >>> brains = view.search()
+    >>> isinstance(brains, list)
+    True
+    >>> sorted(map(api.get_id, brains)) == published_ids
+    True

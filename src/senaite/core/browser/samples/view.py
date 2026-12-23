@@ -23,6 +23,7 @@ import json
 from cgi import escape as html_escape
 from string import Template
 
+import six
 from six.moves.urllib.parse import quote
 
 from bika.lims import _
@@ -548,17 +549,107 @@ class SamplesView(ListingView):
         keeps pagination correct because the replacement happens here, before
         the total is counted and the page is sliced.
         """
-        brains = super(SamplesView, self).search(
-            searchterm=searchterm, ignorecase=ignorecase)
+        search = super(SamplesView, self).search
         if self.flat_listing:
             # Flat pool: show every matching sample on its own, no nesting
-            return brains
+            return search(searchterm=searchterm, ignorecase=ignorecase)
         if "UID" in self.contentFilter:
             # The rows of an expanded sample are queried by the UIDs of its
             # partitions. Replacing them by their primary would return the
             # expanded sample as its own child.
-            return brains
+            return search(searchterm=searchterm, ignorecase=ignorecase)
+        query = self.get_root_samples_query(searchterm)
+        if query is not None:
+            # The catalog finds the samples to list on its own: keep its
+            # results as they are, so that only the samples of the current
+            # page are loaded.
+            self._listed_uids = set()
+            return search(
+                searchterm=searchterm, ignorecase=ignorecase, **query)
+        brains = search(searchterm=searchterm, ignorecase=ignorecase)
         return self.hide_nested_partitions(brains)
+
+    def get_root_samples_query(self, searchterm=""):
+        """Returns the query parameters to find the samples to list directly
+
+        The catalog lists the same samples as `hide_nested_partitions` when
+        it is asked for root samples only, unless a partition is found whose
+        root sample does not match the query itself. Only the partitions are
+        loaded to find that out, not the root samples.
+
+        :param searchterm: The searchterm of the listing
+        :returns: Additional parameters for the catalog query, or None if
+            the samples to list have to be worked out from all results
+        """
+        self._sample_brains = {}
+        finished_only = self.review_state.get("finished_only")
+        if finished_only and not self.is_finished_query(searchterm):
+            return None
+        roots = self.get_unmatched_roots(searchterm)
+        if finished_only:
+            self.fetch_descendants(roots)
+            roots = filter(self.is_finished, roots)
+        if roots:
+            return None
+        query = {"isRootAncestor": True}
+        if not finished_only:
+            return query
+        unfinished = self.get_unfinished_root_uids()
+        if unfinished:
+            query["UID"] = {"not": unfinished}
+        return query
+
+    def get_partition_roots(self, partitions):
+        """Returns the root samples of the given partitions, each of them
+        once
+        """
+        self.fetch_ancestors(partitions)
+        roots = {}
+        for partition in partitions:
+            root = self.get_root_brain(partition)
+            roots[api.get_uid(root)] = root
+        return roots.values()
+
+    def get_unmatched_roots(self, searchterm=""):
+        """Returns the root samples of the partitions the current query
+        finds that are not found by the query themselves
+        """
+        if self.contentFilter.get("isRootAncestor"):
+            return []
+        partitions = self.search_catalog(
+            searchterm, isRootAncestor=False, sort_on=None)
+        roots = self.get_partition_roots(partitions)
+        if not roots:
+            return []
+        matched = self.search_catalog(
+            searchterm, UID=map(api.get_uid, roots), isRootAncestor=True,
+            sort_on=None)
+        matched_uids = set(map(api.get_uid, matched))
+        return [root for root in roots
+                if api.get_uid(root) not in matched_uids]
+
+    def is_finished_query(self, searchterm=""):
+        """Checks if the current query asks for finished states only, see
+        `FINISHED_STATES`
+        """
+        query = self.get_catalog_query(searchterm=searchterm)
+        states = query.get("review_state")
+        if isinstance(states, six.string_types):
+            states = [states]
+        if not isinstance(states, (list, tuple)) or not states:
+            return False
+        return set(states).issubset(FINISHED_STATES)
+
+    def get_unfinished_root_uids(self):
+        """Returns the UIDs of the root samples with a partition in progress
+        """
+        query = {
+            "portal_type": "AnalysisRequest",
+            "isRootAncestor": False,
+            "review_state": {"not": list(FINISHED_STATES)},
+        }
+        partitions = api.search(query, SAMPLE_CATALOG)
+        return map(api.get_uid, self.get_partition_roots(partitions))
 
     def hide_nested_partitions(self, brains):
         """Replace every partition by its root sample, keeping the order of
