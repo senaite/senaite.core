@@ -110,11 +110,11 @@
                             class="selectpicker"
                             name="resultslayout">
                       <tal:layoutoption repeat="option python:view.layout_list">
-                        <option selected tal:condition="python: option[0] == context.getResultsLayout()"
+                        <option selected tal:condition="python: option[0] == view.results_layout"
                                 tal:attributes="value python:option[0]"
                                 tal:content="python:option[1]">
                         </option>
-                        <option tal:condition="python: option[0] != context.getResultsLayout()"
+                        <option tal:condition="python: option[0] != view.results_layout"
                                 tal:attributes="value python:option[0]"
                                 tal:content="python:option[1]"></option>
                       </tal:layoutoption>
