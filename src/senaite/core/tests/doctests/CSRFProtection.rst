@@ -7,7 +7,8 @@ whatever its method is. Without it, plone.protect discards the changes of the
 request, and sends a GET request that answers with a page to a confirmation
 page.
 
-The SENAITE registry control panel serves as an example below.
+The control panels, the view of a sample and the results of a worksheet serve
+as examples below.
 
 Running this test from the buildout directory::
 
@@ -21,18 +22,26 @@ Needed Imports:
 
     >>> import transaction
     >>> from bika.lims import api
+    >>> from bika.lims.utils.analysisrequest import create_analysisrequest
+    >>> from DateTime import DateTime
     >>> from plone.app.testing import setRoles
     >>> from plone.app.testing import TEST_USER_ID
     >>> from plone.protect.interfaces import IDisableCSRFProtection
+    >>> from senaite.core.browser.attachment.attachment import (
+    ...     ATTACHMENTS_STORAGE)
     >>> from senaite.core.interfaces import ISenaiteCore
     >>> from senaite.core.registry import get_registry_record
     >>> from six.moves.urllib.parse import urlencode
+    >>> from zope.annotation.interfaces import IAnnotations
 
 Functional Helpers:
 
-    >>> def open_page(view):
-    ...     browser.open("{}/{}".format(portal_url, view))
-    ...     return browser.url.replace(portal_url + "/", "", 1)
+    >>> def open_page(view, context=None):
+    ...     if context is None:
+    ...         context = portal
+    ...     url = api.get_url(context)
+    ...     browser.open("{}/{}".format(url, view))
+    ...     return browser.url.replace(url + "/", "", 1)
 
     >>> def open_controlpanel():
     ...     browser.open(controlpanel_url)
@@ -58,6 +67,7 @@ Functional Helpers:
 Variables:
 
     >>> portal = self.portal
+    >>> request = self.request
     >>> portal_url = portal.absolute_url()
     >>> controlpanel_url = portal_url + "/@@senaite-controlpanel"
     >>> collapse_qc = "sampleview_collapse_qc_analysis_table"
@@ -97,6 +107,58 @@ the control panels:
 
     >>> print(open_page("@@senaite-controlpanel"))
     @@senaite-controlpanel
+
+
+Open a sample
+.............
+
+The view of a sample only reads as well. It used to create the storage of the
+order of the attachments while it rendered:
+
+    >>> client = api.create(
+    ...     portal.clients, "Client", Name="Happy Hills", ClientID="HH")
+    >>> contact = api.create(
+    ...     client, "Contact", Firstname="Rita", Lastname="Mohale")
+    >>> sampletype = api.create(
+    ...     portal.setup.sampletypes, "SampleType", title="Water", Prefix="W")
+    >>> service = api.create(
+    ...     portal.bika_setup.bika_analysisservices, "AnalysisService",
+    ...     title="Copper", Keyword="Cu")
+    >>> values = {
+    ...     "Client": api.get_uid(client),
+    ...     "Contact": api.get_uid(contact),
+    ...     "DateSampled": DateTime().strftime("%Y-%m-%d"),
+    ...     "SampleType": api.get_uid(sampletype)}
+    >>> sample = create_analysisrequest(
+    ...     client, request, values, [api.get_uid(service)])
+    >>> transaction.commit()
+
+The attachments are shown in the `base_view` of the sample:
+
+    >>> print(open_page("base_view", sample))
+    base_view
+
+    >>> _ = transaction.begin()
+    >>> IAnnotations(sample).get(ATTACHMENTS_STORAGE) is None
+    True
+
+
+Open a worksheet with an unknown layout
+.......................................
+
+A worksheet whose results layout is not available shows its results in the
+default layout. It used to store the default layout while it rendered:
+
+    >>> worksheet = api.create(portal.worksheets, "Worksheet")
+    >>> worksheet.setResultsLayout("unknown")
+    >>> transaction.commit()
+
+    >>> print(open_page("manage_results", worksheet))
+    manage_results
+
+    >>> _ = transaction.begin()
+    >>> worksheet.getResultsLayout() == "unknown"
+    True
 
 
 Save with the authenticator
@@ -167,3 +229,26 @@ The same request with the authenticator of the user saves the form:
 
     >>> get_collapse_qc()
     True
+
+
+Save with the authenticator in a header
+.......................................
+
+The JavaScript of SENAITE sends the authenticator in the `X-CSRF-TOKEN` header
+of its requests instead, and plone.protect accepts it there as well. The
+browser keeps the header for every request that follows, so this goes last:
+
+    >>> form = open_controlpanel()
+    >>> set_collapse_qc(form, False)
+    >>> token = form.getControl(name="_authenticator").value
+    >>> query = get_save_query(form)
+    >>> "_authenticator" in query
+    False
+
+    >>> browser.addHeader("X-CSRF-TOKEN", token)
+    >>> browser.post(controlpanel_url, query)
+    >>> "Changes saved" in browser.contents
+    True
+
+    >>> get_collapse_qc()
+    False
