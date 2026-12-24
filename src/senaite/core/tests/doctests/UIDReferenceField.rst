@@ -14,6 +14,9 @@ Needed Imports:
     >>> from bika.lims import api
     >>> from bika.lims.browser.fields.uidreferencefield import get_backreferences
     >>> from senaite.core.schema.uidreferencefield import get_backrefs
+    >>> from bika.lims.browser.fields import uidreferencefield as at_field
+    >>> from senaite.core.schema import uidreferencefield as dx_field
+    >>> from zope.annotation.interfaces import IAnnotations
 
 Functional Helpers:
 
@@ -107,3 +110,45 @@ and it is an error to request brains:
     Traceback (most recent call last):
     ...
     AssertionError: You cannot use as_brains with no relationship
+
+Reading the back references of an object does not create their storage, so a
+page that only reads them does not write to the database. A new calculation and
+a new service have no back references yet:
+
+    >>> c3 = api.create(calculations, "Calculation", title="C 3")
+    >>> as4 = api.create(
+    ...     bika_analysisservices, "AnalysisService", title="AS 4")
+    >>> as4.setKeyword("as4")
+    >>> as4.reindexObject()
+
+    >>> get_backreferences(c3)
+    {}
+
+    >>> get_backreferences(c3, "AnalysisServiceCalculation")
+    []
+
+    >>> get_backrefs(as4, "CalculationDependentServices")
+    []
+
+    >>> IAnnotations(c3).get(at_field.BACKREFS_STORAGE) is None
+    True
+
+    >>> IAnnotations(as4).get(dx_field.BACKREFS_STORAGE) is None
+    True
+
+Setting a reference creates the storage of the referenced object, and keeps
+the first back reference:
+
+    >>> as1.setCalculation(c3)
+    >>> get_backreferences(c3, "AnalysisServiceCalculation") == [as1.UID()]
+    True
+
+    >>> c3.setFormula("[as4]")
+    >>> get_backrefs(as4, "CalculationDependentServices") == [c3.UID()]
+    True
+
+Clearing the reference removes the back reference:
+
+    >>> as1.setCalculation(None)
+    >>> get_backreferences(c3, "AnalysisServiceCalculation")
+    []
