@@ -108,6 +108,22 @@ the given portal type. Nothing less, nothing more:
     >>> get_catalogs_by_type("SampleType")
     ['senaite_catalog_setup']
 
+A catalog brain hands out its portal type as unicode, because the
+`portal_type` index is a text index. The function accepts it as well:
+
+    >>> get_catalogs_by_type(u"Analysis")
+    ['senaite_catalog_analysis']
+
+    >>> api.get_catalogs_for(u"Analysis")
+    [<AnalysisCatalog at /plone/senaite_catalog_analysis>]
+
+A portal type that is not a string is refused:
+
+    >>> get_catalogs_by_type(None)
+    Traceback (most recent call last):
+    ...
+    TypeError: Expected string type, got <<type 'NoneType'>>
+
 
 Set catalogs programmatically
 .............................
@@ -116,6 +132,12 @@ We can even add catalogs for a given portal type programmatically, with ease.
 
     >>> set_catalogs("Analysis", ["portal_catalog"])
     >>> get_catalogs_by_type("Analysis")
+    ['senaite_catalog_analysis', 'portal_catalog']
+
+The cache entry of the portal type as unicode is flushed too, so it gets the
+new catalogs as well:
+
+    >>> get_catalogs_by_type(u"Analysis")
     ['senaite_catalog_analysis', 'portal_catalog']
 
 Again, this works for both AT and DX:

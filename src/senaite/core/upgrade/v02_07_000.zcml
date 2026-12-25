@@ -3,6 +3,17 @@
     xmlns:genericsetup="http://namespaces.zope.org/genericsetup">
 
   <genericsetup:upgradeStep
+      title="SENAITE.CORE 2.7.0: Remove duplicate uid_catalog records"
+      description="An Archetypes object moved into a container with a
+                   temporary id kept a second record under the temporary
+                   path, and was no longer found by its UID. Keep the
+                   record that points to the object, remove the others."
+      source="2779"
+      destination="2780"
+      handler=".v02_07_000.remove_duplicate_uid_catalog_records"
+      profile="senaite.core:default"/>
+
+  <genericsetup:upgradeStep
       title="SENAITE.CORE 2.7.0: Rewrite the text indexes that hold byte strings"
       description="The keys of a text index that holds byte strings are
                    rewritten as unicode, in place and without loading an
