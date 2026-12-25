@@ -485,6 +485,83 @@ def repair_uid_catalog_path(portal, catalog, path):
     logger.info("Re-cataloged '%s' as '%s'" % (path, target))
 
 
+def get_duplicate_uids(catalog):
+    """Return the UIDs that have more than one record in the catalog
+
+    Read from the `UID` index, so that no object has to be woken up.
+
+    :param catalog: a catalog tool
+    :returns: list of UIDs, empty if the catalog has no `UID` index
+    """
+    if "UID" not in catalog.indexes():
+        return []
+    index = catalog._catalog.getIndex("UID")
+    # as many UIDs as records: no UID has a second one. Both are counted
+    # by the catalog, so the index is not walked then
+    if len(index) == len(catalog._catalog):
+        return []
+    # a row is a set of record ids, an int only in an index written before
+    # Zope 2.13 and never touched since
+    return [uid for uid, rids in index._index.items()
+            if not isinstance(rids, int) and len(rids) > 1]
+
+
+def remove_duplicate_uid_catalog_records_of(uid):
+    """Keep the record of the UID whose path points to its object
+    and remove the others from the uid_catalog
+
+    A record whose path leads to an object of another UID took the place of
+    the record of that object, a catalog has one record per path. That
+    object is cataloged again, so that it gets its record back.
+
+    Nothing is removed when no path points to the object, there is no
+    record to keep then.
+
+    :param uid: the UID with more than one record
+    :returns: the paths removed
+    """
+    portal = api.get_portal()
+    catalog = api.get_tool("uid_catalog")
+    paths = [brain.getPath() for brain in catalog(UID=uid)]
+    if len(paths) < 2:
+        # a single record, or none: nothing to choose from
+        return []
+
+    keep = None
+    reassigned = []
+    for path in paths:
+        obj = resolve_uid_catalog_path(portal, path)
+        if obj is None:
+            # the path is gone, e.g. the temporary id of a container
+            continue
+        if api.get_uid(obj) != uid:
+            # the record belongs to the object at this path, which lost its
+            # own record to this one
+            own_path = api.get_uid_catalog_path(obj)
+            catalog.catalog_object(obj, own_path)
+            logger.warn("uid_catalog record '%s' of %s points to %s of "
+                        "another UID, %s: cataloged it again under '%s'"
+                        % (path, uid, repr(obj), api.get_uid(obj), own_path))
+            if own_path == path:
+                reassigned.append(path)
+            continue
+        if api.get_uid_catalog_path(obj) == path:
+            keep = path
+
+    if keep is None:
+        logger.warn("No record of %s points to its object, kept all: %s"
+                    % (uid, ", ".join(paths)))
+        return []
+
+    removed = [path for path in paths
+               if path != keep and path not in reassigned]
+    for path in removed:
+        catalog.uncatalog_object(path)
+        logger.info("Removed duplicate uid_catalog record '%s' of %s"
+                    % (path, uid))
+    return removed
+
+
 def get_catalog_uids(catalog):
     """Return the UIDs of the records of a catalog
 

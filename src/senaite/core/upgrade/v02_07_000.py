@@ -97,12 +97,15 @@ from senaite.core.upgrade.utils import blob_to_named_file
 from senaite.core.upgrade.utils import copy_snapshots
 from senaite.core.upgrade.utils import delete_object
 from senaite.core.upgrade.utils import get_catalog_uids
+from senaite.core.upgrade.utils import get_duplicate_uids
 from senaite.core.upgrade.utils import import_typeinfo
 from senaite.core.upgrade.utils import is_stale_uid_catalog_path
 from senaite.core.upgrade.utils import iter_senaite_catalogs
 from senaite.core.upgrade.utils import permanently_allow_type_for
 from senaite.core.upgrade.utils import rebuild_index
 from senaite.core.upgrade.utils import remove_at_portal_types
+from senaite.core.upgrade.utils import \
+    remove_duplicate_uid_catalog_records_of
 from senaite.core.upgrade.utils import repair_uid_catalog_path
 from senaite.core.upgrade.utils import restore_uid_catalog_record
 from senaite.core.upgrade.utils import temporary_allow_type
@@ -4011,3 +4014,32 @@ def has_bytes_keys(index):
         if isinstance(key, bytes):
             return True
     return False
+
+
+def remove_duplicate_uid_catalog_records(tool):
+    """Remove the records of a UID in the uid_catalog that do not point to
+    its object
+
+    `api.move_object` cataloged every moved object in the uid_catalog
+    (#3096). An Archetypes object moved into a container with a temporary
+    id, as the migrations to Dexterity do, is temporary for its own
+    cataloging, so the record under the temporary path was never removed
+    when the container got its final id. The object ended up with two
+    records, and `api.get_object_by_uid` no longer found it.
+
+    The record whose path points to the object is kept. When none does,
+    all of them are kept and logged. An object whose record was taken over
+    by the record of another UID is cataloged again.
+    """
+    logger.info("Removing duplicate uid_catalog records ...")
+
+    # take a snapshot, the catalog is modified while repairing
+    duplicates = get_duplicate_uids(api.get_tool("uid_catalog"))
+    logger.info("Found %s UIDs with more than one record" % len(duplicates))
+
+    removed = 0
+    for uid in duplicates:
+        removed += len(remove_duplicate_uid_catalog_records_of(uid))
+
+    logger.info("Removing duplicate uid_catalog records: %s removed [DONE]"
+                % removed)
