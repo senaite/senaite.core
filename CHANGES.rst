@@ -5,6 +5,7 @@ Changelog
 ------------------
 
 - #3128 Fix moved Archetypes objects left with two records in the UID catalog
+- #3142 Fix the catalog lookup by type refusing a unicode portal type
 - #3124 Keep the keys of a text index of a catalog in unicode
 - #3133 Use ULOQ in the upper quantification limit validation message
 - #3126 Show only the real changes in the audit log diff
