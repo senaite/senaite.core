@@ -521,4 +521,9 @@ class AttachmentsView(BrowserView):
         The order should be in the same order like the rows of the attachment
         listing viewlet.
         """
-        return self.storage.get("order", [])
+        # Do not create the storage on read: a view that writes while it
+        # renders is refused by the CSRF protection
+        storage = self.get_annotation().get(ATTACHMENTS_STORAGE)
+        if storage is None:
+            return []
+        return storage.get("order", [])

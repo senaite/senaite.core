@@ -97,6 +97,14 @@ class MultiUploadWidgetController extends React.Component {
     );
   }
 
+  /*
+   * Get the plone.protect CSRF token
+   */
+  get_csrf_token() {
+    let el = document.querySelector("#protect-script");
+    return el ? el.dataset.token : "";
+  }
+
   uploadFile(fileObj) {
     const formData = new FormData();
     formData.append(this.state.fieldname, fileObj.file);
@@ -112,6 +120,9 @@ class MultiUploadWidgetController extends React.Component {
     fetch(`${this.state.context_url}/${endpoint}`, {
       method: "POST",
       body: formData,
+      headers: {
+        "X-CSRF-TOKEN": this.get_csrf_token(),
+      },
     })
       .then(response => {
         // Check if the response is OK

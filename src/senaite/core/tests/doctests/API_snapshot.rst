@@ -26,6 +26,7 @@ Needed Imports:
     >>> from plone.app.testing import TEST_USER_ID
     >>> from plone.app.testing import TEST_USER_PASSWORD
 
+    >>> from zope.annotation.interfaces import IAnnotations
     >>> from zope.lifecycleevent import modified
     >>> from zope.component.globalregistry import getGlobalSiteManager
     >>> from zope.lifecycleevent.interfaces import IObjectModifiedEvent
@@ -182,6 +183,20 @@ To check the number of snapshots (versions) an object has, we can call
 
     >>> get_snapshot_count(bikasetup)
     0
+
+
+Read the snapshots without creating the storage
+...............................................
+
+Only `get_storage` and `take_snapshot` create the snapshot storage of an
+object. The functions that read the snapshots do not, so a page that only shows
+them does not write to the database:
+
+    >>> get_snapshots(bikasetup)
+    []
+
+    >>> IAnnotations(bikasetup).get(SNAPSHOT_STORAGE) is None
+    True
 
 
 Get the version of an object
