@@ -153,6 +153,42 @@ Searching for a value should work:
     >>> map(lambda x: x.getObject().getClient(), results)
     [<Client at /plone/clients/client-3>, <Client at /plone/clients/client-3>, <Client at /plone/clients/client-3>]
 
+The search does not load the results. The listing loads those of the current
+page only and takes the total from the number of results:
+
+    >>> from ZTUtils.Lazy import Lazy
+    >>> isinstance(listing.search(), Lazy)
+    True
+
+    >>> listing.pagesize = 4
+    >>> len(listing._fetch_brains())
+    4
+    >>> listing.total
+    9
+    >>> len(listing._fetch_brains(8))
+    1
+    >>> del listing.pagesize
+
+A listing that decides in `isItemAllowed` which results are listed goes
+through all of them:
+
+    >>> class ClientListing(ListingView):
+    ...     def isItemAllowed(self, obj):
+    ...         return "/client-1/" in obj.getPath()
+
+    >>> client_listing = ClientListing(context, request)
+    >>> client_listing.catalog = SAMPLE_CATALOG
+    >>> client_listing.contentFilter = dict(listing.contentFilter)
+    >>> listing.is_overridden("isItemAllowed")
+    False
+    >>> client_listing.is_overridden("isItemAllowed")
+    True
+    >>> results = client_listing.search()
+    >>> isinstance(results, list)
+    True
+    >>> len(results)
+    3
+
 Create SampleView:
 
     >>> from senaite.core.browser.samples.view import SamplesView

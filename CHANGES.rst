@@ -4,6 +4,7 @@ Changelog
 2.7.0 (unreleased)
 ------------------
 
+- #3143 Load only the samples of the current page in the samples listing
 - #3141 Re-enable the CSRF protection site-wide
 - #3128 Fix moved Archetypes objects left with two records in the UID catalog
 - #3142 Fix the catalog lookup by type refusing a unicode portal type
