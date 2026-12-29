@@ -43,6 +43,13 @@ from zope.publisher.interfaces import IPublishTraverse
 
 ATTACHMENTS_STORAGE = "bika.lims.browser.attachment"
 
+# Fields of an attachment the update form is allowed to change
+EDITABLE_FIELDS = (
+    "AttachmentType",
+    "AttachmentKeys",
+    "RenderInReport",
+)
+
 
 class AttachmentsView(BrowserView):
     """Attachments manage view
@@ -139,7 +146,7 @@ class AttachmentsView(BrowserView):
             order.append(uid)
 
             # update the attachment with the given data
-            obj.update(**values)
+            obj.update(**self.get_editable_values(values))
             obj.reindexObject()
 
         # add update notification
@@ -258,6 +265,13 @@ class AttachmentsView(BrowserView):
                         "Attachment file is missing")
             return
 
+        # the analysis to attach to must belong to the current sample
+        analysis = None
+        analysis_uid = form.get("Analysis", None)
+        if analysis_uid:
+            analysis = self.get_editable_analysis(
+                analysis_uid, self.get_analyses())
+
         # create attachment
         attachment = self.create_attachment(
             parent,
@@ -270,10 +284,7 @@ class AttachmentsView(BrowserView):
         self.set_attachments_order(api.get_uid(attachment))
 
         # handle analysis attachment
-        analysis_uid = form.get("Analysis", None)
-        if analysis_uid:
-            analysis = self.get_editable_analysis(
-                analysis_uid, self.get_analyses())
+        if analysis:
             others = analysis.getAttachment()
             attachments = []
             for other in others:
@@ -504,6 +515,15 @@ class AttachmentsView(BrowserView):
             if self.is_editable(analysis):
                 return analysis
         raise Unauthorized("Not allowed to add attachments to this analysis")
+
+    def get_editable_values(self, values):
+        """Returns the values of the fields the update form may change
+
+        :param values: Field values of an attachment from the form
+        :returns: Dictionary of field name -> value
+        """
+        return dict(
+            (key, values[key]) for key in EDITABLE_FIELDS if key in values)
 
     @view.memoize
     def get_attachments_by_uid(self):

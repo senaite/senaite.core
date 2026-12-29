@@ -29,6 +29,7 @@ Imports:
     >>> from plone.app.testing import setRoles
     >>> from six import StringIO
     >>> from zExceptions import Unauthorized
+    >>> from zope.annotation.interfaces import IAnnotations
 
 Variables:
 
@@ -73,7 +74,11 @@ Functional helpers:
     ...     view()
     ...     return response
 
+The view remembers the permissions of the user for the request, which is the
+same for all users in this test:
+
     >>> def attachments_view(sample, **form):
+    ...     IAnnotations(request).pop("plone.memoize", None)
     ...     request.form.clear()
     ...     request.form.update(form)
     ...     request.environ["HTTP_REFERER"] = api.get_url(sample)
@@ -193,6 +198,18 @@ An attachment of another sample is refused:
     >>> exists(uid_image_b)
     True
 
+Only the fields of the attachments section are updated, the file is kept:
+
+    >>> view = attachments_view(sample_b, attachments=[{
+    ...     "UID": uid_image_b,
+    ...     "AttachmentKeys": "chart",
+    ...     "AttachmentFile": "changed"}])
+    >>> url = view.action_update()
+    >>> image_b.getAttachmentKeys()
+    'chart'
+    >>> image_b.getAttachmentFile().data
+    'GIF89a'
+
 A new attachment can only be assigned to an analysis of the sample:
 
     >>> analysis_b = sample_b.getAnalyses(full_objects=True)[0]
@@ -206,6 +223,11 @@ A new attachment can only be assigned to an analysis of the sample:
 
     >>> analysis_b.getAttachment()
     []
+
+No attachment was created for the refused request:
+
+    >>> len(client_a.objectValues("Attachment"))
+    0
 
 The user of the second client has no permission to manage the attachments of
 the own sample:
@@ -227,3 +249,48 @@ the own sample:
     >>> login(portal, TEST_USER_NAME)
     >>> exists(uid_image_b)
     True
+
+
+Add an attachment in a worksheet
+................................
+
+A worksheet with the analysis of the first sample:
+
+    >>> analysis_a = sample_a.getAnalyses(full_objects=True)[0]
+    >>> worksheet = api.create(portal.worksheets, "Worksheet")
+    >>> worksheet.addAnalyses([analysis_a])
+
+A new attachment can only be assigned to an analysis of the worksheet:
+
+    >>> view = attachments_view(
+    ...     worksheet, AttachmentFile_file="data",
+    ...     Analysis=api.get_uid(analysis_b))
+    >>> view.action_add_to_ws()
+    Traceback (most recent call last):
+    ...
+    Unauthorized: Not allowed to add attachments to this analysis
+
+    >>> analysis_b.getAttachment()
+    []
+
+    >>> view = attachments_view(
+    ...     worksheet, AttachmentFile_file="data",
+    ...     Analysis=api.get_uid(analysis_a))
+    >>> url = view.action_add_to_ws()
+    >>> len(analysis_a.getAttachment())
+    1
+
+The user of a client has no permission to add attachments to a worksheet:
+
+    >>> login(portal, "user-a")
+    >>> view = attachments_view(
+    ...     worksheet, AttachmentFile_file="data",
+    ...     Analysis=api.get_uid(analysis_a))
+    >>> view.action_add_to_ws()
+    Traceback (most recent call last):
+    ...
+    Unauthorized: Not allowed to add attachments
+
+    >>> login(portal, TEST_USER_NAME)
+    >>> len(analysis_a.getAttachment())
+    1
