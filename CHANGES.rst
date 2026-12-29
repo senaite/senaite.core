@@ -4,6 +4,7 @@ Changelog
 2.7.0 (unreleased)
 ------------------
 
+- #3145 Restrict the legacy JSON API read routes to the objects the user is allowed to view
 - #3141 Re-enable the CSRF protection site-wide
 - #3128 Fix moved Archetypes objects left with two records in the UID catalog
 - #3142 Fix the catalog lookup by type refusing a unicode portal type

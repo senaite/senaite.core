@@ -26,11 +26,14 @@ import Missing
 import six
 from AccessControl import Unauthorized
 from AccessControl import getSecurityManager
+from AccessControl.Permissions import view as View
+from AccessControl.ZopeGuards import guarded_getattr
 from bika.lims import api
 from bika.lims import logger
 from bika.lims.utils import to_utf8
 from plone.app.textfield import RichTextValue
 from Products.Archetypes.config import TOOL_NAME
+from Products.CMFCore.permissions import ManagePortal
 from Products.CMFCore.utils import getToolByName
 from senaite.core.browser.fields.parsing import parse_record_literal
 from senaite.core.permissions import AccessJSONAPI
@@ -71,6 +74,68 @@ def check_jsonapi_read_permission(obj):
     acquisition into a single downloadable dump.
     """
     check_permission(ReadJSONAPI, obj)
+
+
+def is_secured_catalog(catalog):
+    """Checks if the catalog returns the allowed results only
+
+    :param catalog: Catalog tool
+    :returns: True if the catalog filters its results by the permissions
+        of the current user, or if the user is allowed to see them all
+    """
+    if "allowedRolesAndUsers" in catalog.indexes():
+        return True
+    return bool(getSecurityManager().checkPermission(ManagePortal, catalog))
+
+
+def is_viewable(obj):
+    """Checks if the current user is allowed to view the object
+
+    :param obj: Content object
+    :returns: True if the user has the View permission for the object
+    """
+    return bool(getSecurityManager().checkPermission(View, obj))
+
+
+def is_viewable_brain(brain):
+    """Checks if the current user is allowed to view the object of a brain
+
+    :param brain: Catalog brain
+    :returns: True if the user has the View permission for the object
+    """
+    obj = api.get_object(brain, default=None)
+    if obj is None:
+        return False
+    return is_viewable(obj)
+
+
+def is_readable_field(field, instance):
+    """Checks if the current user is allowed to read the field
+
+    :param field: Schema field of the object
+    :param instance: Content object
+    :returns: True if the user has the read permission of the field
+    """
+    check = getattr(field, "checkPermission", None)
+    if check is None:
+        return True
+    return bool(check("view", instance))
+
+
+def get_public_method(instance, name):
+    """Returns the method of the object the current user is allowed to call
+
+    :param instance: Content object
+    :param name: Name of the method
+    :returns: Method or None if it is private, protected or missing
+    """
+    try:
+        method = guarded_getattr(instance, name, None)
+    except Unauthorized:
+        return None
+    if not callable(method):
+        return None
+    return method
 
 
 def set_error_status(exc, request):
@@ -171,6 +236,8 @@ def load_field_values(instance, include_fields):
     for fieldname, field in fields.items():
         if include_fields and fieldname not in include_fields:
             continue
+        if not is_readable_field(field, instance):
+            continue
         try:
             val = field.get(instance)
         except AttributeError:
@@ -230,10 +297,11 @@ def get_include_methods(request):
 
 def load_method_values(instance, include_methods):
     ret = {}
-    for method in include_methods:
-        if hasattr(instance, method):
-            val = getattr(instance, method)()
-            ret[method] = val
+    for name in include_methods:
+        method = get_public_method(instance, name)
+        if method is None:
+            continue
+        ret[name] = method()
     return ret
 
 
