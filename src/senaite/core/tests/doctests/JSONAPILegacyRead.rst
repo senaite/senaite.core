@@ -78,7 +78,7 @@ Functional helpers:
     ...     request.form["uid"] = json.dumps(uids)
     ...     route = allowedTransitionsFor()
     ...     data = route.allowed_transitions_for_many(portal, request)
-    ...     return map(lambda item: item["uid"], data["transitions"])
+    ...     return sorted(map(lambda item: item["uid"], data["transitions"]))
 
 Test user:
 
@@ -207,8 +207,8 @@ Read the allowed transitions
 
 A lab manager gets the transitions of the samples of both clients:
 
-    >>> read_transitions(uid_sample_a, uid_sample_b) == [
-    ...     uid_sample_a, uid_sample_b]
+    >>> read_transitions(uid_sample_a, uid_sample_b) == sorted(
+    ...     [uid_sample_a, uid_sample_b])
     True
 
 The user of the first client only gets those of the own sample:

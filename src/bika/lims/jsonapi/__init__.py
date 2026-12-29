@@ -30,6 +30,7 @@ from AccessControl.Permissions import view as View
 from AccessControl.ZopeGuards import guarded_getattr
 from bika.lims import api
 from bika.lims import logger
+from bika.lims.api import security
 from bika.lims.utils import to_utf8
 from plone.app.textfield import RichTextValue
 from Products.Archetypes.config import TOOL_NAME
@@ -85,7 +86,7 @@ def is_secured_catalog(catalog):
     """
     if "allowedRolesAndUsers" in catalog.indexes():
         return True
-    return bool(getSecurityManager().checkPermission(ManagePortal, catalog))
+    return security.check_permission(ManagePortal, api.get_portal())
 
 
 def is_viewable(obj):
@@ -94,7 +95,7 @@ def is_viewable(obj):
     :param obj: Content object
     :returns: True if the user has the View permission for the object
     """
-    return bool(getSecurityManager().checkPermission(View, obj))
+    return security.check_permission(View, obj)
 
 
 def is_viewable_brain(brain):
