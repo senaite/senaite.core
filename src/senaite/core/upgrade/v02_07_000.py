@@ -4061,6 +4061,13 @@ def reapply_auto_log_off(tool):
     """
     logger.info("Re-applying the automatic log-off ...")
     setup = api.get_senaite_setup()
-    setup.setAutoLogOff(setup.getAutoLogOff())
-    logger.info("Automatic log-off: {} minutes".format(setup.getAutoLogOff()))
+    minutes = setup.getAutoLogOff()
+    stored = api.to_int(getattr(setup, "auto_log_off", 0), default=0)
+    if stored != minutes:
+        logger.warn(
+            "The automatic log-off of {} minutes from the setup view was "
+            "never applied, and is replaced by the {} minutes in force"
+            .format(stored, minutes))
+    setup.setAutoLogOff(minutes)
+    logger.info("Automatic log-off: {} minutes".format(minutes))
     logger.info("Re-applying the automatic log-off [DONE]")

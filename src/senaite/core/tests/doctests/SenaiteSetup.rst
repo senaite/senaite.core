@@ -127,7 +127,7 @@ Setting it to 0 disables auto log-off (the cookie never expires):
     0
 
 The edit form of the setup stores the value of the schema field straight into
-the object, without going through the ``setAutoLogOff`` mutator, so writing
+the object, without going through the `setAutoLogOff` mutator, so writing
 the field leaves the plugin untouched:
 
     >>> from zope.lifecycleevent import modified
