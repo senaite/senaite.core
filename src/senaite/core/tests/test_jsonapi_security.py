@@ -36,6 +36,7 @@ from plone.app.testing import TEST_USER_PASSWORD
 from plone.app.testing import login
 from plone.app.testing import logout
 from plone.app.testing import setRoles
+from plone.protect.authenticator import createToken
 from senaite.core.tests.base import BaseTestCase
 from senaite.core.tests.layers import BASE_LAYER_FIXTURE
 from six.moves.urllib.parse import quote
@@ -256,6 +257,38 @@ class TestJSONAPISecurity(BaseTestCase):
         browser = self.get_authenticated_browser()
         self.open_api(browser, "read", "catalog_name=portal_catalog")
         self.assertIn('"success": true', browser.contents)
+
+    def test_privileged_write_needs_the_authenticator(self):
+        """A write of a privileged user needs the CSRF authenticator
+
+        plone.protect discards the changes of a request without a valid
+        authenticator, whatever its method is and however the user logged
+        in. The route still answers as usual, only nothing is written.
+        """
+        setRoles(self.portal, TEST_USER_ID, ["Manager"])
+        transaction.commit()
+        title = self.target.Title()
+        url = "{0}/@@API/update".format(self.portal_url)
+        query = "obj_uid=%s&title=changed" % self.target_uid
+        browser = self.get_authenticated_browser()
+
+        # GET without the authenticator
+        self.open_api(browser, "update", query)
+        transaction.begin()
+        self.assertEqual(self.portal.bika_setup.Title(), title)
+
+        # POST without the authenticator
+        browser.post(url, query)
+        transaction.begin()
+        self.assertEqual(self.portal.bika_setup.Title(), title)
+
+        # POST with the authenticator. It goes in the header, because the
+        # route refuses the request fields it does not use
+        login(self.portal, TEST_USER_NAME)
+        browser.addHeader("X-CSRF-TOKEN", createToken())
+        browser.post(url, query)
+        transaction.begin()
+        self.assertEqual(self.portal.bika_setup.Title(), "changed")
 
     def test_check_permission_helper_denies_anonymous(self):
         """The shared helper raises Unauthorized for anonymous callers

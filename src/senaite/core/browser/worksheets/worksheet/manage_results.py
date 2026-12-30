@@ -39,6 +39,8 @@ class ManageResultsView(DefaultView):
     """Worksheet Manage Results View
     """
     template = ViewPageTemplateFile("templates/manage_results.pt")
+    # The results layout shown, set on render
+    results_layout = None
 
     def __init__(self, context, request):
         super(ManageResultsView, self).__init__(context, request)
@@ -73,7 +75,10 @@ class ManageResultsView(DefaultView):
                 },
             )
             self.add_status_message(message, "warning")
-            self.context.setResultsLayout(DEFAULT_WORKSHEET_LAYOUT)
+            # Show the default layout without storing it: a view that writes
+            # while it renders is refused by the CSRF protection
+            view_name = DEFAULT_WORKSHEET_LAYOUT
+        self.results_layout = view_name
 
         self.analystname = self.context.getAnalystName()
         self.instrumenttitle = self.get_instrument_title()
@@ -87,7 +92,7 @@ class ManageResultsView(DefaultView):
         super(ManageResultsView, self).update()
 
     def contents_table(self):
-        view_name = self.context.getResultsLayout()
+        view_name = self.results_layout or self.context.getResultsLayout()
         layout_view = api.get_view(
             view_name, context=self.context, request=self.request)
         layout_view.update()
