@@ -128,7 +128,9 @@ def get_snapshots(obj):
     :param obj: Content object
     :returns: List of snapshot dictionaries
     """
-    snapshots = get_storage(obj)
+    # Do not create the storage on read: a view that writes while it renders
+    # is refused by the CSRF protection
+    snapshots = IAnnotations(obj).get(SNAPSHOT_STORAGE, [])
     return map(json.loads, snapshots)
 
 
@@ -138,8 +140,7 @@ def has_snapshots(obj):
     :param obj: Content object
     :returns: True/False
     """
-    storage = get_storage(obj)
-    return len(storage) > 0
+    return get_snapshot_count(obj) > 0
 
 
 def get_snapshot_count(obj):
