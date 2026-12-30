@@ -507,9 +507,14 @@ def move_object(obj, destination, check_constraints=True):
 
     # `delete` removed the uid_catalog record of the object. The moved
     # handler of `plone.app.referenceablebehavior` only re-catalogs a record
-    # it still finds, so a Dexterity object would no longer be found by UID
-    uid_catalog = get_tool(UID_CATALOG)
-    uid_catalog.catalog_object(obj, get_uid_catalog_path(obj))
+    # it still finds, so a Dexterity object would no longer be found by UID.
+    # NOTE: Archetypes objects are re-cataloged by the `ObjectMovedEvent`
+    #       above (`manage_afterAdd`), except while they are temporary, e.g.
+    #       below a container with a temporary id: a record added here would
+    #       never be removed again.
+    if is_dexterity_content(obj):
+        uid_catalog = get_tool(UID_CATALOG)
+        uid_catalog.catalog_object(obj, get_uid_catalog_path(obj))
 
     # make ownership implicit if possible, so it acquires the permissions from
     # the container

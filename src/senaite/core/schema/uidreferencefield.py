@@ -91,8 +91,9 @@ def get_backrefs(context, relationship, as_objects=False):
     :returns: List of UIDs that are linked by the relationship
     """
     context = aq_base(context)
-    # get the backref annotation storage of the context
-    backrefs = get_backref_storage(context)
+    # get the backref annotation storage of the context, without creating it:
+    # a view that writes while it renders is refused by the CSRF protection
+    backrefs = IAnnotations(context).get(BACKREFS_STORAGE) or {}
     # get the referenced UIDs
     backref_uids = list(backrefs.get(relationship, []))
 

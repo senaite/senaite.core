@@ -79,9 +79,8 @@ class UIDReferenceField(StringField):
         target_uid = api.get_uid(target)
         # get the annotation storage key
         key = self.get_relationship_key(target)
-        # get all backreferences from the source
-        # N.B. only like this we get the persistent mapping!
-        backrefs = get_backreferences(source, relationship=None)
+        # get the backreferences storage of the source, created if missing
+        backrefs = get_storage(aq_base(source))
         if key not in backrefs:
             backrefs[key] = PersistentList()
         if target_uid not in backrefs[key]:
@@ -94,9 +93,8 @@ class UIDReferenceField(StringField):
         target_uid = api.get_uid(target)
         # get the storage key
         key = self.get_relationship_key(target)
-        # get all backreferences from the source
-        # N.B. only like this we get the persistent mapping!
-        backrefs = get_backreferences(source, relationship=None)
+        # get the backreferences storage of the source, created if missing
+        backrefs = get_storage(aq_base(source))
         if key not in backrefs:
             logger.warn(
                 "Referenced object {} has no backreferences for the key {}"
@@ -241,6 +239,11 @@ class UIDReferenceField(StringField):
 
 
 def get_storage(context):
+    """Returns the backreferences storage of the context, created if missing
+
+    Use it to edit the backreferences. To read them, use `get_backreferences`,
+    which never creates the storage.
+    """
     annotation = IAnnotations(context)
     if annotation.get(BACKREFS_STORAGE) is None:
         annotation[BACKREFS_STORAGE] = PersistentDict()
@@ -279,12 +282,17 @@ def get_backreferences(context, relationship=None, as_brains=None):
       the raw list of UIDs will be returned.
 
     - If the relationship is not provided, then the entire set of
-      backreferences to the context object is returned (by reference) as a
-      dictionary.  This value can then be modified in-place, to edit the stored
-      backreferences.
+      backreferences to the context object is returned as a dictionary, or an
+      empty dictionary if the context has none.
+
+    This function never creates the storage of the backreferences, so reading
+    them does not write. Use `get_storage` to edit them.
     """
     instance = aq_base(context)
-    raw_backrefs = get_storage(instance)
+
+    # Do not create the storage on read: a view that writes while it renders
+    # is refused by the CSRF protection
+    raw_backrefs = IAnnotations(instance).get(BACKREFS_STORAGE) or {}
 
     if not relationship:
         assert not as_brains, "You cannot use as_brains with no relationship"

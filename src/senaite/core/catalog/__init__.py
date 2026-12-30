@@ -21,6 +21,8 @@
 # flake8:noqa:F401
 import copy
 
+import six
+
 from plone.memoize import forever
 from senaite.core import logger
 from senaite.core.catalog.analysis_catalog import CATALOG_ID as ANALYSIS_CATALOG
@@ -121,10 +123,16 @@ def get_catalogs_by_type(portal_type):
     """Returns the predefined catalogs by type, along with the catalogs that
     are assigned to the given portal type in "catalog_mappings" registry key
 
-    :param portal_type: The portal type to look up
+    A catalog brain hands out its portal type as unicode, because the
+    `portal_type` index is a text index, while the portal types are byte
+    strings in Python 2. Both are accepted.
+
+    :param portal_type: The portal type to look up, as a byte string or
+        unicode
     """
-    if not isinstance(portal_type, str):
+    if not isinstance(portal_type, six.string_types):
         raise TypeError("Expected string type, got <%s>" % type(portal_type))
+    portal_type = six.ensure_str(portal_type)
     mapping = dict(CATALOG_MAPPINGS)
     catalogs = mapping.get(portal_type) or []
 
@@ -189,12 +197,16 @@ def flush_catalogs_cache(portal_type):
 
     :param portal_type: The portal type to update its catalog mappings
     """
-    # emulate forever.memoize get_key
-    key = ((portal_type, ), frozenset([]))
-    # build the key from volatile.cache
+    # the cache keeps an entry for the byte string and another one for the
+    # unicode of the same portal type
+    portal_types = [six.ensure_str(portal_type), six.ensure_text(portal_type)]
     fun = get_catalogs_by_type
-    key = "%s.%s:%s" % (fun.__module__, fun.__name__, key)
-    # delete the portal_type from the forever._memos cache
     cache = forever._memos  # noqa
-    if key in cache:
-        del(cache[key])
+    for value in portal_types:
+        # emulate forever.memoize get_key
+        key = ((value, ), frozenset([]))
+        # build the key from volatile.cache
+        key = "%s.%s:%s" % (fun.__module__, fun.__name__, key)
+        # delete the portal_type from the forever._memos cache
+        if key in cache:
+            del(cache[key])
