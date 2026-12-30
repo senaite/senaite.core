@@ -29,6 +29,7 @@ import transaction
 from bika.lims import api
 from bika.lims.api import safe_unicode as u
 from bika.lims.api import snapshot as snap_api
+from bika.lims.api.security import get_roles
 from bika.lims.browser.analysisrequest.add2 import \
     AR_CONFIGURATION_STORAGE
 from bika.lims.browser.fields.uidreferencefield import get_backreferences
@@ -3418,6 +3419,86 @@ def remove_client_manage_access_action(tool):
     logger.info("Removed 'manage_access' action from Client FTI")
 
 
+# Roles of the users that can be linked to a client contact, as in the
+# login details of a contact
+CLIENT_USER_ROLES = {"Authenticated", "Member", "Client"}
+
+
+def get_client_group_members():
+    """Returns the ids of the members of the legacy client groups, each with
+    the clients of the groups it is a member of
+    """
+    members = {}
+    for brain in api.search({"portal_type": "Client"}, CLIENT_CATALOG):
+        client = api.get_object(brain)
+        group = api.get_group(getattr(client, "_client_group_id", None))
+        if not group:
+            continue
+        for member_id in group.getGroupMemberIds():
+            members.setdefault(member_id, []).append(client)
+    return members
+
+
+def get_contact_for(client, fullname):
+    """Returns the contact of the client with the full name that is not linked
+    to any user, or a new contact with the full name
+    """
+    query = {"portal_type": "Contact", "getFullname": fullname,
+             "path": {"query": api.get_path(client), "depth": 1}}
+    for brain in api.search(query, CONTACT_CATALOG):
+        contact = api.get_object(brain)
+        if not contact.getUsername():
+            return contact
+    firstname, _, surname = fullname.partition(" ")
+    contact = api.create(client, "Contact")
+    contact.setFirstname(firstname)
+    contact.setSurname(surname)
+    contact.reindexObject()
+    return contact
+
+
+def link_to_client_contact(member_id, clients):
+    """Links a member of a legacy client group to a contact of the client, so
+    that it keeps its access to the client
+
+    A member linked to a lab contact is unlinked from it first: a user has
+    only one contact.
+
+    :param clients: the clients of the groups the member is a member of
+    :returns: why the member is not linked, or None
+    """
+    member = api.get_tool("portal_membership").getMemberById(member_id)
+    if member is None:
+        return "not a user"
+    if len(clients) > 1:
+        return "member of the groups of several clients"
+    lab_roles = set(get_roles(member)) - CLIENT_USER_ROLES
+    if lab_roles:
+        return "lab roles: {}".format(", ".join(sorted(lab_roles)))
+
+    client = clients[0]
+    linked_client = api.get_user_client(member)
+    if linked_client:
+        if linked_client != client:
+            return "linked to a contact of another client"
+        # the backfill of the linked client gave it access already
+        return None
+
+    fullname = member.getProperty("fullname") or member_id
+    contact = get_contact_for(client, fullname.strip())
+    lab_contact = api.get_user_contact(member, contact_types=["LabContact"])
+    if lab_contact:
+        # the unlink clears the email address of the lab contact, keep it
+        email = lab_contact.getEmailAddress()
+        lab_contact.unlinkUser()
+        lab_contact.setEmailAddress(email)
+        lab_contact.reindexObject()
+    contact.setUser(member)
+    logger.info("Linked '%s' to the contact '%s' of client '%s'"
+                % (member_id, contact.getFullname(), client.getName()))
+    return None
+
+
 @upgradestep(product, version)
 def remove_legacy_client_groups(tool):
     """Remove the per-client group + Owner local-role grant on every
@@ -3446,6 +3527,15 @@ def remove_legacy_client_groups(tool):
     4. Remove the group from portal_groups.
     5. Clear the ``_client_group_id`` attribute on the client.
     """
+    # keep the access of the members of the groups to their clients
+    for member_id, clients in get_client_group_members().items():
+        reason = link_to_client_contact(member_id, clients)
+        if reason:
+            names = ", ".join([client.getName() for client in clients])
+            logger.warn(
+                "'%s' is left without access to '%s', to be linked to a "
+                "contact by hand: %s" % (member_id, names, reason))
+
     portal_groups = api.get_tool("portal_groups")
     clients = api.search({"portal_type": "Client"}, CLIENT_CATALOG)
     total = len(clients)
