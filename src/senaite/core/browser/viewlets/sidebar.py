@@ -142,7 +142,7 @@ class SidebarNavigationAPI(BrowserView):
         allowed_contents = fti.allowed_content_types or []
         if len(allowed_contents) == 1:
             child_type = allowed_contents[0]
-            catalogs = get_catalogs_by_type(api.to_utf8(child_type))
+            catalogs = get_catalogs_by_type(child_type)
             if catalogs:
                 catalog = catalogs[0]
 
