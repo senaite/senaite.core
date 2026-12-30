@@ -333,6 +333,83 @@ Unlinking the user keeps the e-mail address of the contact:
     'contact-4@lab.example.com'
 
 
+Linking a user linked before
+............................
+
+A user object keeps its property sheets as they were when it was fetched.
+Linking the user to a contact writes the linked UIDs through the property
+plugin, and then sets the full name of the user through the user object,
+which stores the whole cached sheet again. The UIDs written must survive it,
+when the cached sheet holds the empty values of a new user, or the ones of an
+earlier link::
+
+    >>> def linked_uids(username):
+    ...     user = ploneapi.user.get(userid=username)
+    ...     sheet = mutable_properties.getPropertiesForUser(user)
+    ...     return (sheet.getProperty("linked_contact_uid"),
+    ...             sheet.getProperty("linked_client_uid"))
+
+    >>> user8 = ploneapi.user.create(email="user-8@example.com",
+    ...     username="user-8", password=TEST_USER_PASSWORD)
+    >>> contact7 = create(client1, "Contact", Firstname="Contact-7")
+    >>> contact8 = create(client2, "Contact", Firstname="Contact-8")
+    >>> contact7.setUser(user8)
+    True
+
+A new user keeps the UIDs of its first link:
+
+    >>> linked_uids("user-8") == (contact7.UID(), client1.UID())
+    True
+
+The user object, fetched while linked to the first contact:
+
+    >>> user8 = ploneapi.user.get(userid="user-8")
+    >>> user8.getProperty("linked_contact_uid") == contact7.UID()
+    True
+
+Unlinked from the first contact and linked to the second one, the user is
+linked to the second one:
+
+    >>> contact7.unlinkUser()
+    True
+    >>> contact8.setUser(user8)
+    True
+
+    >>> linked_uids("user-8") == (contact8.UID(), client2.UID())
+    True
+
+The user object reads the new UIDs as well:
+
+    >>> user8.getProperty("linked_contact_uid") == contact8.UID()
+    True
+
+A later change of the user through the same object keeps them:
+
+    >>> user8.setProperties(fullname="User 8")
+    >>> linked_uids("user-8") == (contact8.UID(), client2.UID())
+    True
+
+The same for a lab contact:
+
+    >>> labcontact3 = create(portal.bika_setup.bika_labcontacts, "LabContact",
+    ...                      Firstname="Lab", Surname="Contact-3")
+    >>> labcontact4 = create(portal.bika_setup.bika_labcontacts, "LabContact",
+    ...                      Firstname="Lab", Surname="Contact-4")
+    >>> user9 = ploneapi.user.create(email="user-9@example.com",
+    ...     username="user-9", password=TEST_USER_PASSWORD)
+    >>> labcontact3.setUser(user9)
+    True
+
+    >>> user9 = ploneapi.user.get(userid="user-9")
+    >>> labcontact3.unlinkUser()
+    True
+    >>> labcontact4.setUser(user9)
+    True
+
+    >>> linked_uids("user-9")[0] == labcontact4.UID()
+    True
+
+
 LabContact users
 ----------------
 

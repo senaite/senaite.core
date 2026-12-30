@@ -184,7 +184,31 @@ def _try_write_property(plugin, user, key, value):
     if not has(key):
         return False
     setter(user, key, value)
+    _sync_cached_property(user, plugin, key, value)
     return True
+
+
+def _sync_cached_property(user, plugin, key, value):
+    """Set the property in the sheet of the plugin cached on the user object
+
+    The user object keeps its property sheets as they were when it was
+    fetched. A later write through the user object, such as
+    `user.setProperties(fullname=...)` in `_linkUser`, stores the whole
+    cached sheet of the plugin again, and would restore the previous value
+    of `key` over the one just written.
+    """
+    get_user = getattr(user, "getUser", None)
+    pas_user = get_user() if callable(get_user) else user
+    get_sheet = getattr(pas_user, "getPropertysheet", None)
+    if not callable(get_sheet):
+        return
+    try:
+        sheet = get_sheet(plugin.getId())
+    except KeyError:
+        return
+    if sheet.hasProperty(key):
+        # the sheet has no setter that does not store it again
+        sheet._properties[key] = value
 
 
 class IContactSchema(IPersonSchema):
@@ -255,8 +279,8 @@ class Contact(Person):
     def getContactByUsername(cls, username):
         """Convenience Classmethod which returns a Contact by a Username
 
-        NOTE: This method used the contact catalog to search for Contacts by the
-        index `getUsername`.
+        NOTE: This method used the contact catalog to search for Contacts by
+        the index `getUsername`.
         """
         # Check if the User is linked already
         query = {"portal_type": cls.__name__, "getUsername": username}
