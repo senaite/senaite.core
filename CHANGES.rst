@@ -5,6 +5,7 @@ Changelog
 ------------------
 
 - #3149 Keep the client access of the members of the legacy client groups
+- #3148 Fix the contact UID not stored on the user linked to a contact
 - #3144 Restrict the attachment views to authorized users
 - #3141 Re-enable the CSRF protection site-wide
 - #3128 Fix moved Archetypes objects left with two records in the UID catalog
