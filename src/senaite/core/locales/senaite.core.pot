@@ -7148,6 +7148,14 @@ msgstr ""
 msgid "Your SENAITE site has not been added yet:"
 msgstr ""
 
+# senaite.core: Countdown of the automatic log-off — toolbar tooltip / aria-label
+msgid "Your session expires in ${minutes} minutes if you stay inactive"
+msgstr ""
+
+# senaite.core: Countdown of the automatic log-off — toolbar tooltip / aria-label
+msgid "Your session expires in 1 minute if you stay inactive"
+msgstr ""
+
 #: bika/lims/browser/templates/referencesample_view.pt:134
 msgid "activate"
 msgstr ""

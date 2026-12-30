@@ -7,6 +7,7 @@ import CalculationEditForm from "./components/calculationeditform.js"
 import {initSidebar} from "./sidebar"
 import {initWorkflowMenus} from "./workflow-menu"
 import FormTabbing from "./components/formtabbing.js"
+import {initSessionCountdown} from "./components/sessioncountdown.js"
 
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -35,6 +36,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Mount React Workflow Menus (lazy transition lookup on click)
   initWorkflowMenus();
+
+  // Countdown of the automatic log-off, renews the session on user input
+  window.senaite.core.session_countdown = initSessionCountdown();
 
   // Ajax Edit Form Handler
   var form = new EditForm({

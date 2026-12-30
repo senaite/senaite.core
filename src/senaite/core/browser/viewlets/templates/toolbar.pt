@@ -4,7 +4,8 @@
                  portal_state view/portal_state;
                  global_sections python:view.get_global_sections();
                  language_selector python:view.get_language_selector();
-                 personal_bar python:view.get_personal_bar()"
+                 personal_bar python:view.get_personal_bar();
+                 session_timeout python:view.get_session_timeout()"
      i18n:domain="senaite.core">
 
   <!-- Navbar Brand Icon -->
@@ -57,6 +58,26 @@
             <i class="fas fa-cog"></i>
           </span>
         </a>
+      </li>
+
+      <!-- Countdown of the automatic log-off -->
+      <li class="nav-item"
+          id="senaite-session-countdown"
+          tal:condition="session_timeout"
+          tal:attributes="data-timeout session_timeout;
+                          data-refresh-url python:view.get_session_refresh_url();
+                          data-login-url string:${portal_state/portal_url}/login">
+        <span class="nav-link session-countdown-toggle"
+              role="timer"
+              tabindex="0"
+              data-placement="bottom"
+              aria-label="Time left before the automatic log-off"
+              i18n:attributes="aria-label">
+          <svg class="session-nav-ring" viewBox="0 0 20 20" aria-hidden="true">
+            <circle class="session-ring-track" cx="10" cy="10" r="8" />
+            <circle class="session-ring-progress" cx="10" cy="10" r="8" />
+          </svg>
+        </span>
       </li>
 
       <!-- Personal Bar Menu -->
@@ -114,5 +135,58 @@
       </li>
 
     </ul>
+  </div>
+
+  <!-- Dialog before the automatic log-off, moved to the body by the script -->
+  <div id="senaite-session-warning"
+       class="modal fade"
+       tabindex="-1"
+       role="alertdialog"
+       aria-modal="true"
+       aria-labelledby="senaite-session-warning-title"
+       aria-describedby="senaite-session-warning-text"
+       tal:condition="session_timeout">
+    <div class="modal-dialog modal-dialog-centered" role="document">
+      <div class="modal-content">
+
+        <div class="modal-body">
+          <button type="button"
+                  class="close session-countdown-stay"
+                  title="Stay logged in"
+                  i18n:attributes="title">
+            <span aria-hidden="true">&times;</span>
+          </button>
+          <div class="session-ring">
+            <svg viewBox="0 0 120 120" aria-hidden="true">
+              <circle class="session-ring-track" cx="60" cy="60" r="54" />
+              <circle class="session-ring-progress" cx="60" cy="60" r="54" />
+            </svg>
+            <div class="session-ring-label">
+              <span class="session-countdown-time"></span>
+              <small i18n:translate="">Time left</small>
+            </div>
+          </div>
+          <h4 id="senaite-session-warning-title"
+              i18n:translate="">Your session is about to expire</h4>
+          <p id="senaite-session-warning-text"
+             class="text-muted"
+             i18n:translate="">
+            If you stay inactive, you will be logged off automatically for
+            your security. Changes that are not saved will be lost.
+          </p>
+          <button type="button"
+                  class="btn btn-primary btn-lg btn-block session-countdown-stay"
+                  i18n:translate="">
+            Stay logged in
+          </button>
+          <a class="btn btn-link text-muted mt-2"
+             tal:attributes="href string:${portal_state/portal_url}/logout"
+             i18n:translate="">
+            Log out
+          </a>
+        </div>
+
+      </div>
+    </div>
   </div>
 </nav>

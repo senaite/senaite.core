@@ -4,6 +4,7 @@ Changelog
 2.7.0 (unreleased)
 ------------------
 
+- #3137 Count down the automatic log-off and renew the session on user input
 - #3136 Apply the automatic log-off when it is changed from the setup view
 - #3148 Fix the contact UID not stored on the user linked to a contact
 - #3144 Restrict the attachment views to authorized users
