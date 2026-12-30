@@ -199,6 +199,7 @@ class ReportsListingView(ListingView):
         item["Info"] = get_link(
             "analysisreport_info?report_uid={}".format(uid),
             value="<i class='fas fa-info-circle'></i>",
+            escape=False,
             css_class="overlay_panel")
 
         item["replace"]["AnalysisRequest"] = get_link(

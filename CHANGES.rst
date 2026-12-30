@@ -4,6 +4,7 @@ Changelog
 2.7.0 (unreleased)
 ------------------
 
+- #3146 Escape the text of links and of client fields in listings
 - #3144 Restrict the attachment views to authorized users
 - #3141 Re-enable the CSRF protection site-wide
 - #3128 Fix moved Archetypes objects left with two records in the UID catalog

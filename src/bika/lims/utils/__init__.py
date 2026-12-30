@@ -682,14 +682,17 @@ def copy_field_values(src, dst, ignore_fieldnames=None, ignore_fieldtypes=None):
             dst_schema[fieldname].set(dst, value)
 
 
-def get_link(href, value=None, csrf=True, **kwargs):
-    """
-    Returns a well-formed link. If href is None/empty, returns an empty string
+def get_link(href, value=None, csrf=True, escape=True, **kwargs):
+    """Returns a well-formed link. If href is None/empty, returns an empty
+    string
+
     :param href: value to be set for attribute href
     :param value: the text to be displayed. If None, the href itself is used
-    :param value: if True, the CSRF token is added in the href
+    :param csrf: if True, the CSRF token is added in the href
+    :param escape: if True, the text is escaped. Pass False only for
+        markup that does not come from user input, e.g. an icon
     :param kwargs: additional attributes and values
-    :return: a well-formed html anchor
+    :returns: a well-formed html anchor
     """
     if not href:
         return ""
@@ -701,10 +704,13 @@ def get_link(href, value=None, csrf=True, **kwargs):
     # (e.g. a UTF-8 en-dash 0xe2 0x80 0x93 inside a phone number).
     href = u(href)
     anchor_value = value and u(value) or href
+    if escape:
+        anchor_value = cgi.escape(anchor_value)
     attr = render_html_attributes(**kwargs)
     # Add a CSRF token
     if csrf and href.startswith("http"):
         href = addTokenToUrl(href)
+    href = cgi.escape(href, quote=True)
     return u'<a href="{}" {}>{}</a>'.format(href, attr, anchor_value)
 
 

@@ -774,6 +774,7 @@ class AnalysesView(ListingView):
             "analysisservice_info?service_uid={}&analysis_uid={}"
             .format(obj.getServiceUID, obj.UID),
             value="<i class='fas fa-info-circle'></i>",
+            escape=False,
             css_class="overlay_panel", tabindex="-1")
 
         # Append conditions link before the analysis
@@ -782,8 +783,8 @@ class AnalysesView(ListingView):
             url = api.get_url(self.context)
             url = "{}/set_analysis_conditions?uid={}".format(url, obj.UID)
             ico = "<i class='fas fa-list' style='padding-top: 5px;'/>"
-            conditions = get_link(url, value=ico, css_class="overlay_panel",
-                                  tabindex="-1")
+            conditions = get_link(url, value=ico, escape=False,
+                                  css_class="overlay_panel", tabindex="-1")
             info = item["before"]["Service"]
             item["before"]["Service"] = "<br/>".join([info, conditions])
 
@@ -1166,6 +1167,7 @@ class AnalysesView(ListingView):
             item["after"]["Result"] += get_link(
                 "{}/action/recalculate".format(url),
                 value="<i class='small text-secondary fas fa-sync'></i>",
+                escape=False,
                 title=t(_("Recalculate")), css_class="listing-ajax-action")
 
         # Set interim fields. Note we add the key 'formatted_value' to the list
