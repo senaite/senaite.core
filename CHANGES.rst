@@ -4,6 +4,7 @@ Changelog
 2.7.0 (unreleased)
 ------------------
 
+- #3136 Apply the automatic log-off when it is changed from the setup view
 - #3148 Fix the contact UID not stored on the user linked to a contact
 - #3144 Restrict the attachment views to authorized users
 - #3141 Re-enable the CSRF protection site-wide
