@@ -16,7 +16,7 @@
       for="bika.lims.interfaces.IAnalysisRequest"
       name="attachments_view"
       class=".attachment.AttachmentsView"
-      permission="zope.Public"
+      permission="zope2.View"
       layer="senaite.core.interfaces.ISenaiteCore"
       />
 
@@ -24,7 +24,7 @@
       for="senaite.core.interfaces.IWorksheet"
       name="attachments_view"
       class=".attachment.AttachmentsView"
-      permission="zope.Public"
+      permission="zope2.View"
       layer="senaite.core.interfaces.ISenaiteCore"
       />
 

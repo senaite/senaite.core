@@ -35,11 +35,20 @@ from plone import protect
 from plone.memoize import view
 from Products.Five.browser import BrowserView
 from senaite.core.p3compat import cmp
+from senaite.core.permissions.worksheet import can_add_worksheet_attachment
+from zExceptions import Unauthorized
 from zope.annotation.interfaces import IAnnotations
 from zope.interface import implements
 from zope.publisher.interfaces import IPublishTraverse
 
 ATTACHMENTS_STORAGE = "bika.lims.browser.attachment"
+
+# Fields of an attachment the update form is allowed to change
+EDITABLE_FIELDS = (
+    "AttachmentType",
+    "AttachmentKeys",
+    "RenderInReport",
+)
 
 
 class AttachmentsView(BrowserView):
@@ -107,6 +116,8 @@ class AttachmentsView(BrowserView):
     def action_update(self):
         """Form action endpoint to update the attachments
         """
+        if not self.can_edit_attachments():
+            raise Unauthorized("Not allowed to update attachments")
 
         order = []
         deleted = 0
@@ -118,10 +129,15 @@ class AttachmentsView(BrowserView):
             values = dict(attachment)
 
             uid = values.pop("UID")
+            if not self.is_context_attachment(uid):
+                raise Unauthorized("Not allowed to update this attachment")
             obj = api.get_object_by_uid(uid)
 
             # delete the attachment if the delete flag is true
             if values.pop("delete", False):
+                if not self.can_delete_attachment(uid):
+                    raise Unauthorized(
+                        "Not allowed to delete this attachment")
                 self.delete_attachment(obj)
                 deleted += 1
                 continue
@@ -130,7 +146,7 @@ class AttachmentsView(BrowserView):
             order.append(uid)
 
             # update the attachment with the given data
-            obj.update(**values)
+            obj.update(**self.get_editable_values(values))
             obj.reindexObject()
 
         # add update notification
@@ -143,6 +159,8 @@ class AttachmentsView(BrowserView):
     def action_add_to_ws(self):
         """Form action to add a new attachment in a worksheet
         """
+        if not can_add_worksheet_attachment(self.context):
+            raise Unauthorized("Not allowed to add attachments")
 
         ws = self.context
         form = self.request.form
@@ -160,8 +178,8 @@ class AttachmentsView(BrowserView):
             return
 
         if analysis_uid:
-            rc = api.get_tool("reference_catalog")
-            analysis = rc.lookupObject(analysis_uid)
+            analysis = self.get_editable_analysis(
+                analysis_uid, self.context.getAnalyses())
 
             # create attachment
             attachment = self.create_attachment(
@@ -231,6 +249,8 @@ class AttachmentsView(BrowserView):
 
         Code taken from bika.lims.content.addARAttachment.
         """
+        if not self.can_add_attachments():
+            raise Unauthorized("Not allowed to add attachments")
 
         form = self.request.form
         parent = api.get_parent(self.context)
@@ -245,6 +265,13 @@ class AttachmentsView(BrowserView):
                         "Attachment file is missing")
             return
 
+        # the analysis to attach to must belong to the current sample
+        analysis = None
+        analysis_uid = form.get("Analysis", None)
+        if analysis_uid:
+            analysis = self.get_editable_analysis(
+                analysis_uid, self.get_analyses())
+
         # create attachment
         attachment = self.create_attachment(
             parent,
@@ -257,9 +284,7 @@ class AttachmentsView(BrowserView):
         self.set_attachments_order(api.get_uid(attachment))
 
         # handle analysis attachment
-        analysis_uid = form.get("Analysis", None)
-        if analysis_uid:
-            analysis = api.get_object_by_uid(analysis_uid)
+        if analysis:
             others = analysis.getAttachment()
             attachments = []
             for other in others:
@@ -475,6 +500,53 @@ class AttachmentsView(BrowserView):
         from current context, but not necessarily from analyses
         """
         return security.check_permission(SampleDeleteAttachment, self.context)
+
+    def get_editable_analysis(self, uid, analyses):
+        """Returns the analysis with the given UID from the analyses passed
+        in, if the current user is allowed to edit it
+
+        :param uid: UID of the analysis
+        :param analyses: Analyses of the current context
+        :returns: Analysis object
+        """
+        for analysis in analyses:
+            if api.get_uid(analysis) != uid:
+                continue
+            if self.is_editable(analysis):
+                return analysis
+        raise Unauthorized("Not allowed to add attachments to this analysis")
+
+    def get_editable_values(self, values):
+        """Returns the values of the fields the update form may change
+
+        :param values: Field values of an attachment from the form
+        :returns: Dictionary of field name -> value
+        """
+        return dict(
+            (key, values[key]) for key in EDITABLE_FIELDS if key in values)
+
+    @view.memoize
+    def get_attachments_by_uid(self):
+        """Returns the attachments info dictionaries of the current context
+        by the UID of the attachment
+        """
+        attachments = self.get_attachments()
+        return dict(map(lambda info: (info["UID"], info), attachments))
+
+    def is_context_attachment(self, uid):
+        """Returns whether the attachment belongs to the current context or
+        to one of its analyses
+        """
+        return uid in self.get_attachments_by_uid()
+
+    def can_delete_attachment(self, uid):
+        """Returns whether the current user is allowed to delete the
+        attachment with the given UID from the current context
+        """
+        if not self.can_delete_attachments():
+            return False
+        info = self.get_attachments_by_uid().get(uid, {})
+        return bool(info.get("can_edit", False))
 
     def is_editable(self, analysis):
         """Returns whether the current user has privileges for the edition
