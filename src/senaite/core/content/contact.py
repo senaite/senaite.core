@@ -407,13 +407,17 @@ class Contact(Person):
                              .format(username, ",".join(
                                  map(lambda x: x.Title(), contact))))
 
+        # Set the Fullname of the User before the linked UIDs: it stores
+        # all the properties cached on the user object again, and would
+        # put back the UIDs the user had when it was fetched
+        user.setProperties(fullname=self.Title())
+
         # Set the UID as a User Property — write through the mutable
         # properties plugin so it persists for users whose cached
         # property sheets predate the registration of the property.
         uid = self.UID()
         _set_user_property(user, CONTACT_UID_KEY, uid)
-        logger.info("Linked Contact UID {} to User {}".format(
-            user.getProperty(CONTACT_UID_KEY, ""), username))
+        logger.info("Linked Contact UID {} to User {}".format(uid, username))
 
         # Set the Username
         self.setUsername(user.getId())
@@ -421,9 +425,6 @@ class Contact(Person):
         # Take the e-mail address of the user, unless the contact has its own
         if not self.getEmailAddress():
             self.setEmailAddress(user.getProperty("email"))
-
-        # set the Fullname of the User
-        user.setProperties(fullname=self.Title())
 
         # grant the owner role
         sec_api.grant_local_roles_for(self, roles=["Owner"], user=user)

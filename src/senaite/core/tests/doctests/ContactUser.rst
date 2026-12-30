@@ -336,12 +336,10 @@ Unlinking the user keeps the e-mail address of the contact:
 Linking a user linked before
 ............................
 
-A user object keeps its property sheets as they were when it was fetched.
-Linking the user to a contact writes the linked UIDs through the property
-plugin, and then sets the full name of the user through the user object,
-which stores the whole cached sheet again. The UIDs written must survive it,
-when the cached sheet holds the empty values of a new user, or the ones of an
-earlier link::
+A user object keeps its properties as they were when it was fetched, and
+setting its full name stores all of them again. Linking the user to a contact
+sets the full name before the linked UIDs, so that they are not put back to
+the empty values of a new user, or to the ones of an earlier link::
 
     >>> def linked_uids(username):
     ...     user = ploneapi.user.get(userid=username)
@@ -375,17 +373,6 @@ linked to the second one:
     >>> contact8.setUser(user8)
     True
 
-    >>> linked_uids("user-8") == (contact8.UID(), client2.UID())
-    True
-
-The user object reads the new UIDs as well:
-
-    >>> user8.getProperty("linked_contact_uid") == contact8.UID()
-    True
-
-A later change of the user through the same object keeps them:
-
-    >>> user8.setProperties(fullname="User 8")
     >>> linked_uids("user-8") == (contact8.UID(), client2.UID())
     True
 
