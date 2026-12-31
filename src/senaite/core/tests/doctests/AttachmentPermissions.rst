@@ -53,15 +53,15 @@ Functional helpers:
     ...     contact.setUser(user)
     ...     return client, contact
 
-    >>> def new_sample(client, contact):
+    >>> def new_sample(client, contact, services=None):
     ...     values = {
     ...         "Client": client.UID(),
     ...         "Contact": contact.UID(),
     ...         "DateSampled": date_now,
     ...         "SampleType": sampletype.UID(),
     ...     }
-    ...     sample = create_analysisrequest(
-    ...         client, request, values, [service.UID()])
+    ...     uids = map(api.get_uid, services or [service])
+    ...     sample = create_analysisrequest(client, request, values, uids)
     ...     do_action_for(sample, "receive")
     ...     return sample
 
@@ -174,6 +174,34 @@ Neither does a visitor without a login:
     Unauthorized: Not allowed to view this attachment
 
 
+Access the attachments view
+...........................
+
+The view to manage the attachments requires the permission to view the
+sample. A lab manager can access it:
+
+    >>> login(portal, TEST_USER_NAME)
+    >>> sample_b.restrictedTraverse("@@attachments_view") is not None
+    True
+
+The user of the first client cannot access the view of the sample of the
+second client:
+
+    >>> login(portal, "user-a")
+    >>> sample_b.restrictedTraverse("@@attachments_view")
+    Traceback (most recent call last):
+    ...
+    Unauthorized: ...
+
+Neither can a visitor without a login:
+
+    >>> logout()
+    >>> sample_b.restrictedTraverse("@@attachments_view")
+    Traceback (most recent call last):
+    ...
+    Unauthorized: ...
+
+
 Manage the attachments of a sample
 ..................................
 
@@ -210,9 +238,56 @@ Only the fields of the attachments section are updated, the file is kept:
     >>> image_b.getAttachmentFile().data
     'GIF89a'
 
+The attachment of an analysis can be removed as long as the analysis can be
+edited. A sample with two analyses, one of them with an attachment:
+
+    >>> service_2 = api.create(bika_setup.bika_analysisservices,
+    ...     "AnalysisService", title="Ca", Category=category, Keyword="Ca")
+    >>> sample_c = new_sample(client_a, contact_a, [service, service_2])
+    >>> analysis_c = sample_c.getAnalyses(full_objects=True)[0]
+    >>> image_c = sample_c.createAttachment("GIF89a", "image.gif")
+    >>> sample_c.setAttachment([])
+    >>> analysis_c.setAttachment([image_c])
+    >>> uid_image_c = api.get_uid(image_c)
+
+While the analysis can be edited, the lab manager is allowed to delete its
+attachment:
+
+    >>> view = attachments_view(sample_c)
+    >>> view.can_delete_attachment(uid_image_c)
+    True
+
+Once the result is submitted, the analysis cannot be edited anymore, while the
+sample is still open:
+
+    >>> analysis_c.setResult("7")
+    >>> submitted = do_action_for(analysis_c, "submit")
+    >>> api.get_review_status(analysis_c)
+    'to_be_verified'
+    >>> api.get_review_status(sample_c)
+    'sample_received'
+
+The lab manager is allowed to delete attachments of the sample, but not the
+attachment of this analysis:
+
+    >>> view = attachments_view(
+    ...     sample_c, attachments=[{"UID": uid_image_c, "delete": True}])
+    >>> view.can_delete_attachments()
+    True
+    >>> view.can_delete_attachment(uid_image_c)
+    False
+    >>> view.action_update()
+    Traceback (most recent call last):
+    ...
+    Unauthorized: Not allowed to delete this attachment
+
+    >>> exists(uid_image_c)
+    True
+
 A new attachment can only be assigned to an analysis of the sample:
 
     >>> analysis_b = sample_b.getAnalyses(full_objects=True)[0]
+    >>> attachments_a = len(client_a.objectValues("Attachment"))
     >>> view = attachments_view(
     ...     sample_a, AttachmentFile_file="data",
     ...     Analysis=api.get_uid(analysis_b))
@@ -226,8 +301,8 @@ A new attachment can only be assigned to an analysis of the sample:
 
 No attachment was created for the refused request:
 
-    >>> len(client_a.objectValues("Attachment"))
-    0
+    >>> len(client_a.objectValues("Attachment")) == attachments_a
+    True
 
 The user of the second client has no permission to manage the attachments of
 the own sample:
@@ -294,3 +369,20 @@ The user of a client has no permission to add attachments to a worksheet:
     >>> login(portal, TEST_USER_NAME)
     >>> len(analysis_a.getAttachment())
     1
+
+Neither the user of a client nor a visitor without a login can access the
+view of the worksheet:
+
+    >>> login(portal, "user-a")
+    >>> worksheet.restrictedTraverse("@@attachments_view")
+    Traceback (most recent call last):
+    ...
+    Unauthorized: ...
+
+    >>> logout()
+    >>> worksheet.restrictedTraverse("@@attachments_view")
+    Traceback (most recent call last):
+    ...
+    Unauthorized: ...
+
+    >>> login(portal, TEST_USER_NAME)
