@@ -99,9 +99,11 @@ jobs:
       # tested together
       - name: Pick the add-on branch
         id: ref
+        env:
+          HEAD_REF: ${{ github.head_ref }}
         run: |
           ref=2.x
-          head="${{ github.head_ref }}"
+          head="$HEAD_REF"
           if [ -n "$head" ] && git ls-remote --exit-code --heads \
               "https://github.com/senaite/${{ matrix.addon }}" "$head"; then
             ref="$head"
