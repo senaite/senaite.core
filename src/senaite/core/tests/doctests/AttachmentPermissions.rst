@@ -250,6 +250,13 @@ edited. A sample with two analyses, one of them with an attachment:
     >>> analysis_c.setAttachment([image_c])
     >>> uid_image_c = api.get_uid(image_c)
 
+While the analysis can be edited, the lab manager is allowed to delete its
+attachment:
+
+    >>> view = attachments_view(sample_c)
+    >>> view.can_delete_attachment(uid_image_c)
+    True
+
 Once the result is submitted, the analysis cannot be edited anymore, while the
 sample is still open:
 
@@ -267,6 +274,8 @@ attachment of this analysis:
     ...     sample_c, attachments=[{"UID": uid_image_c, "delete": True}])
     >>> view.can_delete_attachments()
     True
+    >>> view.can_delete_attachment(uid_image_c)
+    False
     >>> view.action_update()
     Traceback (most recent call last):
     ...
@@ -361,7 +370,14 @@ The user of a client has no permission to add attachments to a worksheet:
     >>> len(analysis_a.getAttachment())
     1
 
-A visitor without a login cannot access the view of the worksheet:
+Neither the user of a client nor a visitor without a login can access the
+view of the worksheet:
+
+    >>> login(portal, "user-a")
+    >>> worksheet.restrictedTraverse("@@attachments_view")
+    Traceback (most recent call last):
+    ...
+    Unauthorized: ...
 
     >>> logout()
     >>> worksheet.restrictedTraverse("@@attachments_view")
