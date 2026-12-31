@@ -26,6 +26,8 @@ from bika.lims.interfaces import IJSONReadExtender
 from bika.lims.jsonapi import check_jsonapi_read_permission
 from bika.lims.jsonapi import get_include_fields
 from bika.lims.jsonapi import get_include_methods
+from bika.lims.jsonapi import is_secured_catalog
+from bika.lims.jsonapi import is_viewable_brain
 from bika.lims.jsonapi import load_brain_metadata
 from bika.lims.jsonapi import load_field_values
 from bika.lims.jsonapi import load_method_values
@@ -99,6 +101,11 @@ def read(context, request):
 
     # Get matching objects from catalog
     proxies = catalog(**contentFilter)
+
+    # Keep only the objects the user is allowed to view if the catalog does
+    # not filter its results by the permissions of the user
+    if not is_secured_catalog(catalog):
+        proxies = filter(is_viewable_brain, proxies)
 
     if debug_mode:
         if len(proxies) == 0:

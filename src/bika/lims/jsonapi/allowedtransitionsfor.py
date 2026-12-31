@@ -21,6 +21,7 @@
 import json
 
 from bika.lims.jsonapi import check_jsonapi_read_permission
+from bika.lims.jsonapi import is_viewable
 from Products.CMFCore.utils import getToolByName
 from plone.jsonapi.core import router
 from plone.jsonapi.core.interfaces import IRouteProvider
@@ -67,6 +68,8 @@ class allowedTransitionsFor(object):
             brains = uc(UID=uids)
             for brain in brains:
                 obj = brain.getObject()
+                if not is_viewable(obj):
+                    continue
                 trans = [{'id': t['id'], 'title': t['title']} for t in
                          wftool.getTransitionsFor(obj)]
                 allowed_transitions.append(
