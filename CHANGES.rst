@@ -5,6 +5,9 @@ Changelog
 ------------------
 
 - #3147 Extend the doctest of the attachment permissions
+- #3140 Fix the samples listing error with non-ASCII analysis filter titles
+- #3136 Apply the automatic log-off when it is changed from the setup view
+- #3148 Fix the contact UID not stored on the user linked to a contact
 - #3144 Restrict the attachment views to authorized users
 - #3141 Re-enable the CSRF protection site-wide
 - #3128 Fix moved Archetypes objects left with two records in the UID catalog

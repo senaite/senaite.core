@@ -695,11 +695,12 @@ class SamplesView(ListingView):
         """
         href = html_escape(self.get_keyword_filter_url(keyword), quote=True)
         if keyword in active_keywords:
-            title = t(_("Remove this analysis from the filter"))
+            title = t(_("Remove this analysis from the filter"),
+                      to_utf8=False)
             css = "analysis-keyword-filter active"
             style = "text-decoration:none;font-weight:bold"
         else:
-            title = t(_("Filter samples by this analysis"))
+            title = t(_("Filter samples by this analysis"), to_utf8=False)
             css = "analysis-keyword-filter"
             style = "text-decoration:none"
         title = html_escape(title, quote=True)
@@ -708,7 +709,7 @@ class SamplesView(ListingView):
             u'title="{title}" style="{style}">'
             u'<code>{keyword}</code></a>'
         ).format(href=href, css=css, title=title, style=style,
-                 keyword=html_escape(keyword))
+                 keyword=html_escape(api.safe_unicode(keyword)))
 
     def folderitem(self, obj, item, index):
         # Read everything from brain metadata; only wake the sample
