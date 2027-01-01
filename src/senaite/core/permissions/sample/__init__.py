@@ -20,6 +20,7 @@
 
 from bika.lims.api.security import check_permission
 
+from .permissions import AddAnalysis
 from .permissions import TransitionPublishResults
 from .permissions import TransitionReceiveSample
 
@@ -34,3 +35,9 @@ def can_receive(context):
     """Checks if a sample can be received
     """
     return check_permission(TransitionReceiveSample, context)
+
+
+def can_add_analysis(context):
+    """Checks if analyses can be added to the sample
+    """
+    return check_permission(AddAnalysis, context)

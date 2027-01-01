@@ -31,6 +31,7 @@ from bika.lims.interfaces import IAnalysis
 from bika.lims.interfaces import IReferenceAnalysis
 from DateTime import DateTime
 from Products.CMFPlone.i18nl10n import ulocalized_time
+from senaite.core.api.workflow import is_transition_permitted
 from senaite.core.catalog import SAMPLE_CATALOG
 
 
@@ -59,6 +60,11 @@ class WorkflowActionSubmitAdapter(WorkflowActionGenericAdapter):
             # Using the global WF menu passes the AR as context
             # https://github.com/senaite/senaite.core/issues/1306
             if not IAnalysis.providedBy(analysis):
+                continue
+
+            # Do not save the values of an analysis the user is not allowed
+            # to submit, or that cannot be submitted in its current state
+            if not is_transition_permitted(analysis, action):
                 continue
 
             uid = api.get_uid(analysis)

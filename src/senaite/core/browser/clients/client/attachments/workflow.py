@@ -20,9 +20,15 @@
 
 from bika.lims import api
 from bika.lims import logger
+from bika.lims.api import security
 from bika.lims.browser.workflow import WorkflowActionGenericAdapter
+from Products.CMFCore.permissions import ModifyPortalContent
 from senaite.core.interfaces import IMultiUploadFileRemover
+from zExceptions import Unauthorized
 from zope.component import queryAdapter
+
+# Types of the files this action deletes
+FILE_TYPES = ("SimpleFile", "SimpleImage")
 
 
 class WorkflowActionDeleteAdapter(WorkflowActionGenericAdapter):
@@ -36,6 +42,9 @@ class WorkflowActionDeleteAdapter(WorkflowActionGenericAdapter):
         """
         if not objects:
             return self.redirect(message="No files selected")
+
+        if not all(map(self.can_delete, objects)):
+            raise Unauthorized("Not allowed to delete these files")
 
         # Get UIDs of objects to delete
         uids = [api.get_uid(obj) for obj in objects]
@@ -73,3 +82,20 @@ class WorkflowActionDeleteAdapter(WorkflowActionGenericAdapter):
                 message="Error deleting files: {}".format(str(e)),
                 level="error"
             )
+
+    def can_delete(self, obj):
+        """Checks if the current user is allowed to delete the file
+
+        :param obj: Object to delete
+        :returns: True if the object is a file located in the current
+            context and the user is allowed to modify its container
+        """
+        if api.get_portal_type(obj) not in FILE_TYPES:
+            return False
+        context_path = api.get_path(self.context)
+        if not api.get_path(obj).startswith(context_path + "/"):
+            return False
+        # Nobody has the permission to delete objects: a file can be
+        # removed by those who can modify the object that holds it
+        container = api.get_parent(obj)
+        return security.check_permission(ModifyPortalContent, container)

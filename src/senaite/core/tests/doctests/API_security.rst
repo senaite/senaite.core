@@ -109,6 +109,28 @@ context and policies:
     <AccessControl.ImplPython.SecurityManager instance at ...>
 
 
+Check if the current user is anonymous
+......................................
+
+A user that is logged in is not anonymous:
+
+    >>> is_anonymous()
+    False
+
+A visitor without a login is:
+
+    >>> from plone.app.testing import TEST_USER_NAME
+    >>> from plone.app.testing import login
+    >>> from plone.app.testing import logout
+    >>> logout()
+    >>> is_anonymous()
+    True
+
+    >>> login(portal, TEST_USER_NAME)
+    >>> is_anonymous()
+    False
+
+
 Get the possible permissions of an object
 .........................................
 

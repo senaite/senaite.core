@@ -22,13 +22,16 @@ import collections
 import six
 import time
 
+from AccessControl.Permissions import view as View
 from bika.lims import api
 from bika.lims import bikaMessageFactory as _
 from bika.lims import logger
+from bika.lims.api import security
 from bika.lims.interfaces import IWorkflowActionAdapter
 from bika.lims.interfaces import IWorkflowActionUIDsAdapter
 from bika.lims.workflow import doActionFor as do_action_for
-from Products.Archetypes.config import UID_CATALOG
+from senaite.core.api.workflow import is_transition_permitted
+from zExceptions import Unauthorized
 from zope.component import queryMultiAdapter
 from zope.interface import implements
 
@@ -117,7 +120,28 @@ class WorkflowActionHandler(RequestContextAware):
         if api.is_object(self.context):
             self.request["context_uid"] = api.get_uid(self.context)
 
+    def get_objects(self, uids):
+        """Returns the objects for the UIDs, in the same order
+
+        :param uids: UIDs of the objects the action is done against
+        :returns: List of objects
+        :raises Unauthorized: if the current user is not allowed to view
+            one of the objects
+        """
+        objects = []
+        for uid in uids:
+            obj = api.get_object_by_uid(uid, default=None)
+            if obj is None:
+                continue
+            if not security.check_permission(View, obj):
+                raise Unauthorized("Not allowed to view this object")
+            objects.append(obj)
+        return objects
+
     def __call__(self):
+        if security.is_anonymous():
+            raise Unauthorized("Login required")
+
         # Get the id of the action to be performed
         action = self.get_action()
         if not action:
@@ -144,12 +168,13 @@ class WorkflowActionHandler(RequestContextAware):
             logger.info("Action '{}' managed by {}.{}"
                         .format(action, adapter_module, adapter_class))
 
+        # Only handle objects the user is allowed to view
+        objects = self.get_objects(uids)
+
         # Handle the action
         if IWorkflowActionUIDsAdapter.providedBy(adapter):
-            return adapter(action, uids)
+            return adapter(action, map(api.get_uid, objects))
 
-        objects = api.search(dict(UID=uids), UID_CATALOG)
-        objects = map(api.get_object, objects)
         return adapter(action, objects)
 
 
@@ -187,6 +212,16 @@ class WorkflowActionGenericAdapter(RequestContextAware):
         logger.info("Action '{}' for {} objects took {:.2f}s".format(
             action, len(transitioned), end-start))
         return transitioned
+
+    def get_permitted(self, action, objects):
+        """Returns the objects the current user is allowed to do the action
+        for, see `senaite.core.api.workflow.is_transition_permitted`
+
+        Adapters that save values before the transition takes place use
+        this to leave the other objects untouched.
+        """
+        return filter(lambda obj: is_transition_permitted(obj, action),
+                      objects)
 
     def is_context_only(self, objects):
         """Returns whether the action applies to the current context only
