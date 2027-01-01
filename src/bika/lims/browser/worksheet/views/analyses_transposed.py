@@ -101,6 +101,7 @@ class AnalysesTransposedView(AnalysesView):
                 "analysisservice_info?service_uid={}&analysis_uid={}"
                 .format(item["service_uid"], item["uid"]),
                 value="<i class='fas fa-info-circle'></i>",
+                escape=False,
                 css_class="overlay_panel")
             transposed_item["replace"]["column_key"] = service
             self.services[keyword] = transposed_item

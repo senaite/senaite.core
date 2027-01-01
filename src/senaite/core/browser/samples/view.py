@@ -54,6 +54,14 @@ from zope.interface import implementer
 # published only when the sample and all its partitions are in one of them.
 FINISHED_STATES = ("published", "cancelled", "invalid", "rejected")
 
+# Columns that display a text entered by a user, also by a client contact
+TEXT_COLUMNS = (
+    "Creator",
+    "getClientOrderNumber",
+    "getClientReference",
+    "getClientSampleID",
+)
+
 # Catalog index / metadata column holding the analysis keywords of a sample
 ANALYSES_KEYWORDS_INDEX = "getAnalysesKeywords"
 
@@ -721,6 +729,9 @@ class SamplesView(ListingView):
 
         item["Creator"] = self.user_fullname(obj.Creator)
 
+        for column in TEXT_COLUMNS:
+            self.escape_text_column(item, column)
+
         # Priority
         priority_sort_key = obj.getPrioritySortkey
         if not priority_sort_key:
@@ -733,7 +744,8 @@ class SamplesView(ListingView):
                           <span class="notext">%s</span><div>
                        """
         item["replace"]["Priority"] = priority_div % (priority, priority_text)
-        item["replace"]["getProfilesTitle"] = obj.getProfilesTitleStr
+        item["replace"]["getProfilesTitle"] = html_escape(
+            obj.getProfilesTitleStr or "")
 
         # Client link via memoized UID lookup (no sample wakeup).
         client = self.get_object_by_uid(obj.getClientUID)

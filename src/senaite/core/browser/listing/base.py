@@ -21,6 +21,7 @@
 from cgi import escape as html_escape
 from urlparse import parse_qs
 
+import six
 from bika.lims import api
 from bika.lims.api.security import check_permission
 from plone.memoize import view
@@ -34,6 +35,21 @@ from senaite.core.permissions import ViewLabels
 LABEL_INDEX = "labels"
 LABEL_COLUMN = "getLabels"
 PRIMARY_COLUMN_CANDIDATES = ("Title", "title", "Name", "name", "getId")
+
+
+def escape_text_column(item, column):
+    """Renders the text of a column as text instead of as markup
+
+    A listing renders the value of a column as HTML. Use this for columns
+    that display a text the user has entered.
+
+    :param item: Item of the listing
+    :param column: Key of the column
+    """
+    value = item.get(column)
+    if not isinstance(value, six.string_types):
+        return
+    item["replace"][column] = html_escape(value)
 
 
 def _read_labels(obj):
@@ -113,6 +129,12 @@ class ListingView(BaseListingView):
     # ------------------------------------------------------------------
     # Label support
     # ------------------------------------------------------------------
+
+    def escape_text_column(self, item, column):
+        """Renders the text of a column as text instead of as markup, see
+        `escape_text_column`
+        """
+        escape_text_column(item, column)
 
     @view.memoize
     def labels_visible(self):

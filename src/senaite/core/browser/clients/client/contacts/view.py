@@ -30,6 +30,13 @@ from senaite.core.catalog import CONTACT_CATALOG
 from senaite.core.interfaces import IContacts
 from zope.interface import implements
 
+# Columns that display a text entered by a user
+TEXT_COLUMNS = (
+    "getBusinessPhone",
+    "getMobilePhone",
+    "Username",
+)
+
 
 class ClientContactsView(ListingView):
     """Client Contacts listing view
@@ -110,6 +117,8 @@ class ClientContactsView(ListingView):
         item["replace"]["getFullname"] = get_link(url, fullname)
         if email:
             item["replace"]["getEmailAddress"] = get_email_link(email)
+        for column in TEXT_COLUMNS:
+            self.escape_text_column(item, column)
         return item
 
 

@@ -31,6 +31,7 @@ from bika.lims import bikaMessageFactory as _
 from bika.lims.config import PRIORITIES
 from bika.lims.utils import get_display_list
 from bika.lims.utils import get_image
+from senaite.core.browser.listing.base import escape_text_column
 from senaite.core.catalog import ANALYSIS_CATALOG
 from senaite.core.catalog import SETUP_CATALOG
 from senaite.core.i18n import translate
@@ -301,6 +302,7 @@ class AddAnalysesView(ListingView):
 
         item["getDateReceived"] = self.ulocalized_time(obj.getDateReceived)
         item["getDueDate"] = self.ulocalized_time(DueDate)
+        escape_text_column(item, "getClientOrderNumber")
 
         if DueDate and DueDate < DateTime():
             item["after"]["DueDate"] = get_image(

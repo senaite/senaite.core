@@ -199,6 +199,7 @@ class ReportsListingView(ListingView):
         item["Info"] = get_link(
             "analysisreport_info?report_uid={}".format(uid),
             value="<i class='fas fa-info-circle'></i>",
+            escape=False,
             css_class="overlay_panel")
 
         item["replace"]["AnalysisRequest"] = get_link(
@@ -227,6 +228,7 @@ class ReportsListingView(ListingView):
         fmt_date = self.localize_date(obj.created())
         item["Date"] = fmt_date
         item["PublishedBy"] = self.user_fullname(obj.Creator())
+        self.escape_text_column(item, "PublishedBy")
 
         if send_log:
             item["Sent"] = _("Yes")

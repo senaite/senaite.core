@@ -270,6 +270,7 @@ class AnalysisRequestAnalysesView(BikaListingView):
         item["before"]["Title"] = get_link(
             "analysisservice_info?service_uid={}".format(uid),
             value="<i class='fas fa-info-circle'></i>",
+            escape=False,
             css_class="overlay_panel")
 
         # Icons

@@ -33,6 +33,14 @@ from senaite.core.permissions import AddClient
 from senaite.core.permissions import ManageAnalysisRequests
 from senaite.core.registry import get_registry_record
 
+# Columns that display a text entered by the user
+TEXT_COLUMNS = (
+    "Country",
+    "Province",
+    "District",
+    "Fax",
+)
+
 
 class ClientFolderContentsView(ListingView):
     """Listing view for all Clients
@@ -192,6 +200,9 @@ class ClientFolderContentsView(ListingView):
 
         # Fax
         item["Fax"] = obj.getFax()
+
+        for column in TEXT_COLUMNS:
+            self.escape_text_column(item, column)
 
         # Bulk Discount
         bulk_discount = obj.getBulkDiscount()
