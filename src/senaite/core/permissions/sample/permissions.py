@@ -21,6 +21,7 @@
 # flake8:noqa
 
 # Add permissions
+AddAnalysis = "senaite.core: Add Analysis"
 AddAnalysisRequest = "senaite.core: Add AnalysisRequest"
 
 # Field permissions

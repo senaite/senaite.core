@@ -21,6 +21,7 @@
 # flake8:noqa
 
 # Sample permissions
+from .sample.permissions import AddAnalysis
 from .sample.permissions import AddAnalysisRequest
 from .sample.permissions import FieldEditBatch
 from .sample.permissions import FieldEditClient
@@ -89,7 +90,6 @@ from .analysis.permissions import TransitionRejectAnalysis
 # will look through these Add permissions attributes when registering types and
 # will automatically associate them with their types.
 AddARTemplate = "senaite.core: Add ARTemplate"
-AddAnalysis = "senaite.core: Add Analysis"
 AddAnalysisCategory = "senaite.core: Add AnalysisCategory"
 AddAnalysisProfile = "senaite.core: Add AnalysisProfile"
 AddAnalysisService = "senaite.core: Add AnalysisService"

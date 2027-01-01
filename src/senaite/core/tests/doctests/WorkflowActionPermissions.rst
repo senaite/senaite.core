@@ -28,6 +28,7 @@ Imports:
     >>> from plone.app.testing import logout
     >>> from plone.app.testing import setRoles
     >>> from senaite.core.api.workflow import is_transition_permitted
+    >>> from senaite.core.permissions.sample import can_add_analysis
     >>> from zExceptions import Unauthorized
 
 Variables:
@@ -265,10 +266,18 @@ The user of the second client is not allowed to change the analyses of the
 own sample:
 
     >>> login(portal, "user-b")
+    >>> can_add_analysis(sample_b)
+    False
     >>> workflow_action(sample_b, "save_analyses", api.get_uid(service))
     Traceback (most recent call last):
     ...
     Unauthorized: Not allowed to manage the analyses
+
+A lab manager is:
+
+    >>> login(portal, TEST_USER_NAME)
+    >>> can_add_analysis(sample_a)
+    True
 
 
 Reassign a worksheet

@@ -41,6 +41,15 @@ def get_security_manager():
     return getSecurityManager()
 
 
+def is_anonymous():
+    """Checks if the current user is anonymous
+
+    :returns: True if the current user is not logged in
+    """
+    user = get_security_manager().getUser()
+    return user is None or user.getUserName() == "Anonymous User"
+
+
 def get_possible_permissions_for(brain_or_object):
     """Get the possible permissions for given the object
 

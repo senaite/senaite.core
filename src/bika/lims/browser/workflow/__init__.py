@@ -22,7 +22,6 @@ import collections
 import six
 import time
 
-from AccessControl import getSecurityManager
 from AccessControl.Permissions import view as View
 from bika.lims import api
 from bika.lims import bikaMessageFactory as _
@@ -31,7 +30,6 @@ from bika.lims.api import security
 from bika.lims.interfaces import IWorkflowActionAdapter
 from bika.lims.interfaces import IWorkflowActionUIDsAdapter
 from bika.lims.workflow import doActionFor as do_action_for
-from plone.protect.authenticator import isAnonymousUser
 from senaite.core.api.workflow import is_transition_permitted
 from zExceptions import Unauthorized
 from zope.component import queryMultiAdapter
@@ -141,7 +139,7 @@ class WorkflowActionHandler(RequestContextAware):
         return objects
 
     def __call__(self):
-        if isAnonymousUser(getSecurityManager().getUser()):
+        if security.is_anonymous():
             raise Unauthorized("Login required")
 
         # Get the id of the action to be performed
