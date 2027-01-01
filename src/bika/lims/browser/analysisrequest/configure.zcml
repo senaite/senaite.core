@@ -40,7 +40,7 @@
       for="*"
       name="ajax_ar_add"
       class="bika.lims.browser.analysisrequest.ajaxAnalysisRequestAddView"
-      permission="zope.Public"
+      permission="senaite.core.permissions.ReadJSONAPI"
       layer="bika.lims.interfaces.IBikaLIMS"
       />
   <!-- /AR Add 2 -->

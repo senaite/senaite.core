@@ -59,7 +59,7 @@
       for="*"
       name="getcontainers"
       class=".container.ajaxGetContainers"
-      permission="zope.Public"
+      permission="senaite.core.permissions.ReadJSONAPI"
       layer="bika.lims.interfaces.IBikaLIMS"
       />
 
@@ -67,7 +67,7 @@
       for="*"
       name="getpreservations"
       class=".preservation.ajaxGetPreservations"
-      permission="zope.Public"
+      permission="senaite.core.permissions.ReadJSONAPI"
       layer="bika.lims.interfaces.IBikaLIMS"
       />
 

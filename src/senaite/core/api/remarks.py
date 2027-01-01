@@ -279,6 +279,8 @@ def can_add_remark(context):
     :returns: True if the current user can add remarks
     :rtype: bool
     """
+    if not can_view_remarks(context):
+        return False
     return check_permission(FieldEditRemarks, context)
 
 
@@ -302,6 +304,8 @@ def can_delete_remarks(context):
     :returns: True if the current user may delete/restore remarks
     :rtype: bool
     """
+    if not can_view_remarks(context):
+        return False
     return check_permission(DeleteRemarks, context)
 
 
