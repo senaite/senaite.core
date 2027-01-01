@@ -4,6 +4,7 @@ Changelog
 2.7.0 (unreleased)
 ------------------
 
+- #3151 Limit the sticker view to logged-in users and to resources of the site
 - #3147 Extend the doctest of the attachment permissions
 - #3140 Fix the samples listing error with non-ASCII analysis filter titles
 - #3136 Apply the automatic log-off when it is changed from the setup view

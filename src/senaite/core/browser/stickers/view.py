@@ -24,18 +24,23 @@ import tempfile
 import traceback
 from collections import OrderedDict
 
+from AccessControl import getSecurityManager
+from AccessControl.Permissions import view as View
 from bika.lims import api
 from bika.lims import logger
 from bika.lims import senaiteMessageFactory as _
+from bika.lims.api import security
 from bika.lims.browser import BrowserView
 from bika.lims.utils import createPdf
 from bika.lims.utils import to_int
+from plone.protect.authenticator import isAnonymousUser
 from plone.resource.utils import queryResourceDirectory
 from Products.CMFPlone.utils import safe_unicode
 from Products.Five.browser.pagetemplatefile import ViewPageTemplateFile
 from senaite.app.supermodel import SuperModel
 from senaite.core.interfaces import IGetStickerTemplates
 from senaite.core.vocabularies.stickers import get_sticker_templates
+from zExceptions import Unauthorized
 from zope.component import getAdapters
 from zope.component.interfaces import ComponentLookupError
 
@@ -87,6 +92,9 @@ class StickerView(BrowserView):
         self.current_item = None
 
     def __call__(self):
+        if isAnonymousUser(getSecurityManager().getUser()):
+            raise Unauthorized("Login required")
+
         # Need to generate a PDF with the stickers?
         if self.request.form.get("pdf", "0") == "1":
             response = self.request.response
@@ -152,7 +160,20 @@ class StickerView(BrowserView):
         uids = filter(None, self.request.get("items", "").split(","))
         if not uids:
             return [api.get_uid(self.context)]
+        if not all(map(self.can_view, uids)):
+            raise Unauthorized("Not allowed to view these items")
         return uids
+
+    def can_view(self, uid):
+        """Checks if the current user is allowed to view the object
+
+        :param uid: UID of the object to print the sticker for
+        :returns: True if the object exists and the user is allowed to view it
+        """
+        obj = api.get_object_by_uid(uid, default=None)
+        if obj is None:
+            return False
+        return security.check_permission(View, obj)
 
     def get_sticker_template_adapters(self):
         """Query the adapters for IGetStickerTemplates

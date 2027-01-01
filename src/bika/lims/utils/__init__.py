@@ -51,6 +51,7 @@ from Products.CMFPlone.utils import safe_unicode
 from Products.DCWorkflow.events import AfterTransitionEvent
 from Products.DCWorkflow.events import BeforeTransitionEvent
 from senaite.core.p3compat import cmp
+from six.moves.urllib.parse import urlparse
 from six.moves.urllib.request import urlopen
 from weasyprint import CSS
 from weasyprint import HTML
@@ -58,6 +59,9 @@ from weasyprint import default_url_fetcher
 from zope.component import queryUtility
 from zope.event import notify
 from zope.i18n.locales import locales
+
+# Schemes of the URLs that can point to a resource of this site
+LOCAL_URL_SCHEMES = ("http", "https")
 
 ModuleSecurityInfo('email.Utils').declarePublic('formataddr')
 allow_module('csv')
@@ -360,11 +364,53 @@ def isnumber(s):
     return api.is_floatable(s)
 
 
-def senaite_url_fetcher(url):
-    """Uses plone.subrequest to fetch an internal image resource.
+def is_data_url(url):
+    """Checks if the URL is a `data:` URL, which holds its content itself
 
-    If the URL points to an external resource, the URL is handed
-    to weasyprint.default_url_fetcher.
+    :param url: URL of a resource
+    :returns: True for a `data:` URL
+    """
+    return url.lower().startswith("data:")
+
+
+def get_local_path(url):
+    """Returns the physical path of the resource of this site the URL points
+    to
+
+    :param url: URL of a resource
+    :returns: Physical path, or None if the URL does not point to a resource
+        of this site
+    """
+    if urlparse(url).scheme.lower() not in LOCAL_URL_SCHEMES:
+        return None
+
+    request = api.get_request()
+    host = request.get_header("HOST")
+    try:
+        path = "/".join(request.physicalPathFromURL(url))
+    except ValueError:
+        # The URL does not match the current virtual hosting context
+        return None
+
+    # We double check here to avoid an edge case, where we have the same path
+    # as well in our local site, e.g. `/senaite/img/systems/senaite.png`, but
+    # the URL is http://www.ridingbytes.com/img/systems/senaite.png
+    if not host or host not in url:
+        return None
+
+    portal = api.get_portal()
+    if portal.restrictedTraverse(path, None) is None:
+        return None
+
+    return path
+
+
+def senaite_url_fetcher(url):
+    """Uses plone.subrequest to fetch a resource of this site
+
+    Only `data:` URLs and resources of this site are fetched. The HTML to
+    render may come from the request, so any other URL, e.g. a file of the
+    server or a resource of another host, is refused.
 
     Please see these links for details:
 
@@ -389,46 +435,22 @@ def senaite_url_fetcher(url):
 
         If a ``file_obj`` key is given, it is the caller’s responsibility
         to call ``file_obj.close()``.
+    :raises ValueError: if the URL is not a resource of this site
     """
+
+    # `data:` URIs (e.g. the data:image/svg+xml barcodes embedded in stickers)
+    # are handled natively by WeasyPrint's default fetcher
+    if is_data_url(url):
+        return default_url_fetcher(url)
 
     logger.info("Fetching URL '{}' for WeasyPrint".format(url))
 
-    # `data:` URIs (e.g. the data:image/svg+xml barcodes embedded in stickers)
-    # are handled natively by WeasyPrint's default fetcher. Resolving them to a
-    # physical path makes no sense and raises `ValueError` when the request is
-    # served under a virtual-host *path* (e.g. behind a path-based reverse
-    # proxy), which would silently drop the image from the generated PDF.
-    if url.lower().startswith("data:"):
-        return default_url_fetcher(url)
+    path = get_local_path(url)
+    if path is None:
+        raise ValueError(
+            "Not a resource of this site, refused to fetch '{}'".format(url))
 
-    # get the pyhsical path from the URL
-    request = api.get_request()
-    host = request.get_header("HOST")
-    try:
-        path = "/".join(request.physicalPathFromURL(url))
-    except ValueError:
-        # The URL does not match the current virtual hosting context (e.g. an
-        # external resource, or a path that does not share the virtual-host
-        # root). Let WeasyPrint's default fetcher deal with it.
-        logger.info("URL '{}' does not match the virtual hosting context, "
-                    "passing over to the default URL fetcher...".format(url))
-        return default_url_fetcher(url)
-
-    # fetch the object by sub-request
-    portal = api.get_portal()
-    context = portal.restrictedTraverse(path, None)
-
-    # We double check here to avoid an edge case, where we have the same path
-    # as well in our local site, e.g. we have `/senaite/img/systems/senaite.png`,
-    # but the user requested http://www.ridingbytes.com/img/systems/senaite.png:
-    #
-    # "/".join(request.physicalPathFromURL("http://www.ridingbytes.com/img/systems/senaite.png"))
-    # '/senaite/img/systems/senaite.png'
-    if context is None or host not in url:
-        logger.info("URL is external, passing over to the default URL fetcher...")
-        return default_url_fetcher(url)
-
-    logger.info("URL is local, fetching data by path '{}' via subrequest".format(path))
+    logger.info("Fetching data by path '{}' via subrequest".format(path))
 
     # get the data via an authenticated subrequest
     response = subrequest(path)
