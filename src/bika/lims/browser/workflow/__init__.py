@@ -22,15 +22,65 @@ import collections
 import six
 import time
 
+from AccessControl import getSecurityManager
+from AccessControl.Permissions import view as View
 from bika.lims import api
 from bika.lims import bikaMessageFactory as _
 from bika.lims import logger
+from bika.lims.api import security
 from bika.lims.interfaces import IWorkflowActionAdapter
 from bika.lims.interfaces import IWorkflowActionUIDsAdapter
 from bika.lims.workflow import doActionFor as do_action_for
-from Products.Archetypes.config import UID_CATALOG
+from plone.protect.authenticator import isAnonymousUser
+from Products.DCWorkflow.Guard import Guard
+from zExceptions import Unauthorized
 from zope.component import queryMultiAdapter
 from zope.interface import implements
+
+
+def get_guard_without_expression(transition):
+    """Returns a guard with the permissions, roles and groups of the guard
+    of the transition, but without its expression
+
+    :param transition: Transition definition of a workflow
+    :returns: Guard, or None if the transition has no guard
+    """
+    guard = transition.guard
+    if guard is None:
+        return None
+    plain = Guard()
+    plain.permissions = guard.permissions
+    plain.roles = guard.roles
+    plain.groups = guard.groups
+    return plain
+
+
+def is_transition_permitted(obj, action):
+    """Checks if the current user is allowed to do the transition in the
+    current state of the object
+
+    The expression of the guard is not evaluated: it may depend on values
+    that are saved right before the transition, e.g. the result of an
+    analysis on submit. Use this to decide if such values can be saved.
+
+    :param obj: Content object
+    :param action: ID of the transition
+    :returns: True if the state of the object has the transition and the
+        user holds the permissions, roles and groups its guard requires
+    """
+    wf_tool = api.get_tool("portal_workflow")
+    sm = getSecurityManager()
+    for workflow in wf_tool.getWorkflowsFor(obj):
+        state = workflow._getWorkflowStateOf(obj)
+        if state is None or action not in state.transitions:
+            continue
+        transition = workflow.transitions.get(action)
+        if transition is None:
+            continue
+        guard = get_guard_without_expression(transition)
+        if guard is None or guard.check(sm, workflow, obj):
+            return True
+    return False
 
 
 class RequestContextAware(object):
@@ -117,7 +167,28 @@ class WorkflowActionHandler(RequestContextAware):
         if api.is_object(self.context):
             self.request["context_uid"] = api.get_uid(self.context)
 
+    def get_objects(self, uids):
+        """Returns the objects for the UIDs, in the same order
+
+        :param uids: UIDs of the objects the action is done against
+        :returns: List of objects
+        :raises Unauthorized: if the current user is not allowed to view
+            one of the objects
+        """
+        objects = []
+        for uid in uids:
+            obj = api.get_object_by_uid(uid, default=None)
+            if obj is None:
+                continue
+            if not security.check_permission(View, obj):
+                raise Unauthorized("Not allowed to view this object")
+            objects.append(obj)
+        return objects
+
     def __call__(self):
+        if isAnonymousUser(getSecurityManager().getUser()):
+            raise Unauthorized("Login required")
+
         # Get the id of the action to be performed
         action = self.get_action()
         if not action:
@@ -144,12 +215,13 @@ class WorkflowActionHandler(RequestContextAware):
             logger.info("Action '{}' managed by {}.{}"
                         .format(action, adapter_module, adapter_class))
 
+        # Only handle objects the user is allowed to view
+        objects = self.get_objects(uids)
+
         # Handle the action
         if IWorkflowActionUIDsAdapter.providedBy(adapter):
-            return adapter(action, uids)
+            return adapter(action, map(api.get_uid, objects))
 
-        objects = api.search(dict(UID=uids), UID_CATALOG)
-        objects = map(api.get_object, objects)
         return adapter(action, objects)
 
 
@@ -187,6 +259,16 @@ class WorkflowActionGenericAdapter(RequestContextAware):
         logger.info("Action '{}' for {} objects took {:.2f}s".format(
             action, len(transitioned), end-start))
         return transitioned
+
+    def get_permitted(self, action, objects):
+        """Returns the objects the current user is allowed to do the action
+        for, see `is_transition_permitted`
+
+        Adapters that save values before the transition takes place use
+        this to leave the other objects untouched.
+        """
+        return filter(lambda obj: is_transition_permitted(obj, action),
+                      objects)
 
     def is_context_only(self, objects):
         """Returns whether the action applies to the current context only

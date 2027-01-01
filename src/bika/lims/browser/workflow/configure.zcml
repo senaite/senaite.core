@@ -10,7 +10,7 @@
     for="*"
     name="workflow_action"
     class="bika.lims.browser.workflow.WorkflowActionHandler"
-    permission="zope.Public"
+    permission="zope2.View"
     layer="bika.lims.interfaces.IBikaLIMS" />
 
   <!-- Handler for "content_status_modify"-like requests
@@ -22,7 +22,7 @@
     for="*"
     name="content_status_modify"
     class="bika.lims.browser.workflow.WorkflowActionHandler"
-    permission="zope.Public"
+    permission="zope2.View"
     layer="bika.lims.interfaces.IBikaLIMS" />
 
   <!-- Analysis Requests: "copy_to_new"

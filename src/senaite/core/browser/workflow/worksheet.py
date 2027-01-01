@@ -23,6 +23,8 @@ from bika.lims import bikaMessageFactory as _
 from bika.lims.browser.workflow import WorkflowActionGenericAdapter
 from bika.lims.workflow import doActionFor
 from senaite.core.interfaces import IWorksheet
+from senaite.core.permissions.worksheet import can_edit_worksheet
+from zExceptions import Unauthorized
 
 
 class WorkflowActionRemoveAdapter(WorkflowActionGenericAdapter):
@@ -48,6 +50,9 @@ class WorkflowActionAssignAdapter(WorkflowActionGenericAdapter):
         worksheet = self.context
         if not IWorksheet.providedBy(worksheet):
             return self.redirect(message=_("No changes made"), level="warning")
+
+        if not can_edit_worksheet(worksheet):
+            raise Unauthorized("Not allowed to edit this worksheet")
 
         # Sort the analyses by AR ID ascending + priority sort key, so the
         # positions of the ARs inside the WS are consistent with ARs order
@@ -108,6 +113,8 @@ class WorkflowActionReassignAdapter(WorkflowActionGenericAdapter):
         return self.success(transitioned)
 
     def set_analyst(self, worksheet):
+        if not can_edit_worksheet(worksheet):
+            raise Unauthorized("Not allowed to edit this worksheet")
         analyst = self.get_form_value("Analyst", worksheet)
         if not analyst:
             # Cannot reassign if no analyst is set

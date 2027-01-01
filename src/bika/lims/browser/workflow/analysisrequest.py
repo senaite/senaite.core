@@ -20,6 +20,7 @@
 
 from bika.lims import api
 from bika.lims import bikaMessageFactory as _
+from bika.lims.api import security
 from bika.lims.browser.fields.uidreferencefield import get_backreferences
 from bika.lims.browser.workflow import RequestContextAware
 from bika.lims.browser.workflow import WorkflowActionGenericAdapter
@@ -28,7 +29,9 @@ from bika.lims.interfaces import IAnalysisRequest
 from bika.lims.interfaces import IWorkflowActionUIDsAdapter
 from DateTime import DateTime
 from senaite.core.api import dtime
+from senaite.core.permissions import AddAnalysis
 import transaction
+from zExceptions import Unauthorized
 from zope.interface import implements
 
 
@@ -205,6 +208,8 @@ class WorkflowActionSampleAdapter(WorkflowActionGenericAdapter):
     """
 
     def __call__(self, action, objects):
+        objects = self.get_permitted(action, objects)
+
         # Assign the Sampler and DateSampled
         for obj in objects:
             try:
@@ -260,6 +265,8 @@ class WorkflowActionPreserveAdapter(WorkflowActionGenericAdapter):
     """
 
     def __call__(self, action, objects):
+        objects = self.get_permitted(action, objects)
+
         # Assign the Preserver and DatePreserved
         transitioned = filter(lambda obj: self.set_preserver_info(obj), objects)
         if not transitioned:
@@ -297,6 +304,8 @@ class WorkflowActionScheduleSamplingAdapter(WorkflowActionGenericAdapter):
     """
 
     def __call__(self, action, objects):
+        objects = self.get_permitted(action, objects)
+
         # Assign the scheduled Sampler and Sampling Date
         transitioned = filter(lambda obj: self.set_sampling_info(obj), objects)
         if not transitioned:
@@ -339,6 +348,9 @@ class WorkflowActionSaveAnalysesAdapter(WorkflowActionGenericAdapter):
         sample = self.context
         if not IAnalysisRequest.providedBy(sample):
             return self.redirect(message=_("No changes made"), level="warning")
+
+        if not security.check_permission(AddAnalysis, sample):
+            raise Unauthorized("Not allowed to manage the analyses")
 
         # NOTE: https://github.com/senaite/senaite.core/issues/1276
         #

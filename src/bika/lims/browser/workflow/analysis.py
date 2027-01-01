@@ -27,6 +27,7 @@ from bika.lims import logger
 from bika.lims.api.analysis import is_out_of_range
 from bika.lims.browser.referenceanalysis import AnalysesRetractedListReport
 from bika.lims.browser.workflow import WorkflowActionGenericAdapter
+from bika.lims.browser.workflow import is_transition_permitted
 from bika.lims.interfaces import IAnalysis
 from bika.lims.interfaces import IReferenceAnalysis
 from DateTime import DateTime
@@ -59,6 +60,11 @@ class WorkflowActionSubmitAdapter(WorkflowActionGenericAdapter):
             # Using the global WF menu passes the AR as context
             # https://github.com/senaite/senaite.core/issues/1306
             if not IAnalysis.providedBy(analysis):
+                continue
+
+            # Do not save the values of an analysis the user is not allowed
+            # to submit, or that cannot be submitted in its current state
+            if not is_transition_permitted(analysis, action):
                 continue
 
             uid = api.get_uid(analysis)
