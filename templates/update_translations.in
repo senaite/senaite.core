@@ -1,15 +1,61 @@
 #!/bin/bash
+#
+# Synchronizes the translations with Transifex.
+#
+# Translations can be done both in Transifex and in the repository:
+#
+#  1. The catalogs of the repository are copied aside and those of Transifex
+#     are pulled over them.
+#  2. Both are merged (see `merge_translations`): a string changed on one
+#     side only takes that side, a string changed on both sides takes the
+#     latest translation. The base of the comparison is the last sync, the
+#     commit of `.tx/last_sync`.
+#  3. The sources are rebuilt from the code and the catalogs synced with
+#     them.
+#  4. After a summary and a confirmation, the sources are pushed, and then
+#     the translations the repository won. Each upload holds only those
+#     translations, so no other translation in Transifex can change.
+#  5. The uploaded languages are pulled back, and the script checks that
+#     Transifex kept the uploaded translations.
+#
+# Usage: update_translations [--base <commit>] [--dry-run]
+#
+#   --base     commit of the last sync, needed when `.tx/last_sync` is not
+#              committed yet (first run)
+#   --dry-run  runs everything in a copy of the locales folder, pushes
+#              nothing and keeps the copy, with the catalogs that would be
+#              uploaded, for inspection
+
+set -o pipefail
 
 BASE=${buildout:directory}
 I18N=$BASE/bin/i18ndude
+MERGE=$BASE/bin/merge_translations
 SRC=$BASE/src/senaite/core
 SRC_BIKA=$BASE/src/bika/lims
-LOCALES=$SRC/locales
+REPO_LOCALES=$SRC/locales
 EXCLUDE="build *.html"
 
 function die() {
     echo "ERROR: $1"
+    exit 1
 }
+
+SYNC_BASE=""
+DRY_RUN=""
+while test $# -gt 0; do
+    case "$1" in
+        --base)
+            test -n "$2" || die "--base needs a commit"
+            SYNC_BASE="$2"
+            shift 2;;
+        --dry-run)
+            DRY_RUN="yes"
+            shift;;
+        *)
+            die "Unknown option: $1";;
+    esac
+done
 
 # Check if we have i18n in place
 if test ! -x $I18N; then
@@ -17,56 +63,79 @@ if test ! -x $I18N; then
     echo "See https://github.com/collective/collective.developermanual/blob/master/source/i18n/localization.txt"
     die "i18ndude not installed"
 fi
+test -x $MERGE || die "$MERGE not found, please run buildout"
+command -v tx > /dev/null || die "Please install the Transifex Client first: https://developers.transifex.com/docs/cli"
+test -f $REPO_LOCALES/.tx/config || die "No Transifex configuration in $REPO_LOCALES"
 
-# Check Transifex Installed
-function has_tx() {
-  TX=$(which tx)
-  if test ! -x $TX || test -z $TX; then
-     return -1
-  else
-      return 0
-  fi
-}
+# The commit of the last sync
+if test -z "$SYNC_BASE"; then
+    SYNC_BASE=$(git -C $REPO_LOCALES log -1 --format=%H -- .tx/last_sync)
+fi
+test -n "$SYNC_BASE" || die "No previous sync found, please give its commit with --base <commit>"
+SYNC_BASE=$(git -C $REPO_LOCALES rev-parse --verify --quiet "$SYNC_BASE^{commit}") || die "Unknown commit: $SYNC_BASE"
+echo "Last sync: $(git -C $REPO_LOCALES log -1 --format='%h %ad %s' --date=short $SYNC_BASE)"
 
-# Transifex Pull Function
-function tx_pull() {
-    if has_tx; then
-        cd $LOCALES
-        echo "Transifex Pull"
-        tx pull -a -f
-    else
-        die "Please install the Transifex Client first: $ pip install transifex-client"
-    fi
-    cd $BASE
-}
+WORK=$(mktemp -d) || die "Cannot create a temporary folder"
+if test -n "$DRY_RUN"; then
+    echo "DRY RUN: nothing is pushed, the work is done in $WORK"
+    LOCALES=$WORK/locales
+    cp -a $REPO_LOCALES $LOCALES || die "Cannot copy the locales"
+else
+    LOCALES=$REPO_LOCALES
+fi
+LAST_SYNC=$LOCALES/.tx/last_sync
 
-# Transifex Push Function
-function tx_push() {
-    if has_tx; then
-        cd $LOCALES
-        echo "Transifex Push"
-        tx push -s -t --skip
-    else
-        die "Please install the Transifex Client first: $ pip install transifex-client"
-    fi
-    cd $BASE
-}
-
-# Clean all generated .mo files
-find $LOCALES -name "*.mo" -delete
-
-# Pull Transifex
-tx_pull
+# Keep the catalogs of the repository, before the pull
+cp -a $LOCALES $WORK/local || die "Cannot copy the locales"
 
 # Remove lines from po files starting with '#.' (Default key)
 # Files pulled from transifex always come with a wrapped value for "Default".
 # However, i18ndude does not wrap the value for "Default" (even using --wrap
 # parameter), which originates stale lines after merge.
-for po_file in $(find $LOCALES -name "*.po")
-do
-    grep -v "#\. " $po_file > $po_file.tmp
-    mv $po_file.tmp $po_file
-done
+function strip_defaults() {
+    for po_file in $(find $LOCALES -name "*.po")
+    do
+        grep -v "#\. " $po_file > $po_file.tmp
+        mv $po_file.tmp $po_file || die "Cannot write $po_file"
+    done
+}
+
+# Transifex Pull Function. Pulling never changes Transifex
+function tx_pull() {
+    echo "Transifex Pull: tx pull -f $*"
+    (cd $LOCALES && tx pull -f "$@" < /dev/null) || die "Transifex pull failed"
+    strip_defaults
+}
+
+# Transifex Push Function: the folder to push from, then the arguments.
+# The only place where anything is sent to Transifex
+function tx_push() {
+    local folder=$1
+    shift
+    if test -n "$DRY_RUN"; then
+        echo "DRY RUN, not pushed: (cd $folder && tx push $*)"
+        return
+    fi
+    echo "Transifex Push: (cd $folder && tx push $*)"
+    (cd $folder && tx push "$@" < /dev/null) || die "Transifex push failed"
+}
+
+# Pull the sources as Transifex has them, in a folder apart, to report
+# what pushing the new ones changes
+mkdir -p $WORK/remote_sources/.tx || die "Cannot create a temporary folder"
+cp $REPO_LOCALES/.tx/config $WORK/remote_sources/.tx/config || die "Cannot copy the Transifex configuration"
+echo "Transifex Pull: (cd $WORK/remote_sources && tx pull -f -s)"
+(cd $WORK/remote_sources && tx pull -f -s < /dev/null) || die "Transifex pull failed"
+
+# Clean all generated .mo files
+find $LOCALES -name "*.mo" -delete
+
+# Pull Transifex
+tx_pull -a
+
+# Bring back the translations the repository won
+$MERGE merge --locales $REPO_LOCALES --local $WORK/local --remote $LOCALES \
+    --base $SYNC_BASE --plan $WORK/plan.json || die "Merge failed"
 
 # Generate the senaite.core Domain
 echo "Processing domain: senaite.core"
@@ -74,25 +143,25 @@ echo "Processing domain: senaite.core"
 # If we don't do this, new senaite.core-manual.pot translations won't be synced.
 echo -n "" > $LOCALES/en/LC_MESSAGES/senaite.core.po
 # Re-scan the source code for new strings and create a temporary senaite.core-bika.pot
-$I18N rebuild-pot --pot $LOCALES/senaite.core-bika.pot --exclude "$EXCLUDE" --create senaite.core $SRC_BIKA
+$I18N rebuild-pot --pot $LOCALES/senaite.core-bika.pot --exclude "$EXCLUDE" --create senaite.core $SRC_BIKA || die "i18ndude failed"
 # Re-scan the source code for new strings and create a temporary senaite.core-tmp.pot
-$I18N rebuild-pot --pot $LOCALES/senaite.core-tmp.pot --exclude "$EXCLUDE" --create senaite.core $SRC
+$I18N rebuild-pot --pot $LOCALES/senaite.core-tmp.pot --exclude "$EXCLUDE" --create senaite.core $SRC || die "i18ndude failed"
 # Filter out entries from senaite.core-bika.pot that are already in senaite.core-tmp.pot
 # to avoid "Key is already in target-catalog" merge warnings from code migrated to senaite.core
-$I18N filter $LOCALES/senaite.core-bika.pot $LOCALES/senaite.core-tmp.pot > $LOCALES/senaite.core-bika-filtered.pot
+$I18N filter $LOCALES/senaite.core-bika.pot $LOCALES/senaite.core-tmp.pot > $LOCALES/senaite.core-bika-filtered.pot || die "i18ndude failed"
 mv $LOCALES/senaite.core-bika-filtered.pot $LOCALES/senaite.core-bika.pot
 # Merge the bika-exclusive strings into the temporary senaite.core-tmp.pot
-$I18N merge --pot $LOCALES/senaite.core-tmp.pot --merge $LOCALES/senaite.core-bika.pot
+$I18N merge --pot $LOCALES/senaite.core-tmp.pot --merge $LOCALES/senaite.core-bika.pot || die "i18ndude failed"
 rm $LOCALES/senaite.core-bika.pot
 # Filter out entries from senaite.core-manual.pot already in senaite.core-tmp.pot,
 # then merge only the remaining manual-exclusive strings
-$I18N filter $LOCALES/senaite.core-manual.pot $LOCALES/senaite.core-tmp.pot > $LOCALES/senaite.core-manual-filtered.pot
-$I18N merge --pot $LOCALES/senaite.core-tmp.pot --merge $LOCALES/senaite.core-manual-filtered.pot
+$I18N filter $LOCALES/senaite.core-manual.pot $LOCALES/senaite.core-tmp.pot > $LOCALES/senaite.core-manual-filtered.pot || die "i18ndude failed"
+$I18N merge --pot $LOCALES/senaite.core-tmp.pot --merge $LOCALES/senaite.core-manual-filtered.pot || die "i18ndude failed"
 rm $LOCALES/senaite.core-manual-filtered.pot
 # Overwrite the existing senaite.core.pot
 mv $LOCALES/senaite.core-tmp.pot $LOCALES/senaite.core.pot
 # Synchronize all .po files with the new senaite.core.pot
-$I18N sync --pot $LOCALES/senaite.core.pot $LOCALES/*/LC_MESSAGES/senaite.core.po
+$I18N sync --pot $LOCALES/senaite.core.pot $LOCALES/*/LC_MESSAGES/senaite.core.po || die "i18ndude failed"
 echo "Processing domain: senaite.core [DONE]"
 echo ""
 
@@ -102,24 +171,69 @@ echo "Processing domain: plone"
 # If we don't do this, new plone-manual.pot translations won't be synced.
 echo -n "" > $LOCALES/en/LC_MESSAGES/plone.po
 # Re-scan the source code for new strings and create a temporary senaite.core-bika.pot
-$I18N rebuild-pot --pot $LOCALES/plone-bika.pot --exclude "$EXCLUDE" --create plone $SRC_BIKA
+$I18N rebuild-pot --pot $LOCALES/plone-bika.pot --exclude "$EXCLUDE" --create plone $SRC_BIKA || die "i18ndude failed"
 # Re-scan the source code for new strings and create a temporary senaite.core-tmp.pot
-$I18N rebuild-pot --pot $LOCALES/plone-tmp.pot --exclude "$EXCLUDE" --create plone $SRC
+$I18N rebuild-pot --pot $LOCALES/plone-tmp.pot --exclude "$EXCLUDE" --create plone $SRC || die "i18ndude failed"
 # Merge the manual translations of senaite.core-bika.pot into the temporary senaite.core-tmp.pot
-$I18N merge --pot $LOCALES/plone-tmp.pot --merge $LOCALES/plone-bika.pot
+$I18N merge --pot $LOCALES/plone-tmp.pot --merge $LOCALES/plone-bika.pot || die "i18ndude failed"
 rm $LOCALES/plone-bika.pot
 # Remove those resources that already exists in senaite.core domain
 # We need this because in Python files, i18ndude simply looks for text within an
 # underscore method: _("...") without known the domain. Therefore, resources
 # from senaite.core domain are also grabbed inside plone-tmp.pot
 # Store the difference to plone.pot
-$I18N filter $LOCALES/plone-tmp.pot $LOCALES/senaite.core.pot > $LOCALES/plone.pot
+$I18N filter $LOCALES/plone-tmp.pot $LOCALES/senaite.core.pot > $LOCALES/plone.pot || die "i18ndude failed"
 # Remove plone-tmp.pot
 rm $LOCALES/plone-tmp.pot
 # Synchronize all .po files with the new plone.pot
-$I18N sync --pot $LOCALES/plone.pot $LOCALES/*/LC_MESSAGES/plone.po
+$I18N sync --pot $LOCALES/plone.pot $LOCALES/*/LC_MESSAGES/plone.po || die "i18ndude failed"
 echo "Processing domain: plone [DONE]"
+echo ""
 
+# Prepare the uploads, each with only the translations the repository won
+$MERGE upload --locales $LOCALES --plan $WORK/plan.json --out $WORK/upload || die "Preparing the uploads failed"
 
-# Push Transifex
-tx_push
+# Summary
+echo "Sources to push:"
+$MERGE sources --locales $LOCALES --remote $WORK/remote_sources || die "Comparing the sources failed"
+echo "Translations to upload:"
+UPLOADS=0
+while read folder language relpath count; do
+    echo "  $relpath: $count translations ($folder)"
+    UPLOADS=$((UPLOADS + 1))
+done < $WORK/upload/targets
+test $UPLOADS -gt 0 || echo "  none"
+
+if test -z "$DRY_RUN"; then
+    read -p 'Type "push" to push to Transifex, anything else to stop: ' ANSWER < /dev/tty
+    test "$ANSWER" = "push" || die "Nothing pushed. The locales folder holds the pulled and merged catalogs, see git diff"
+fi
+
+# Push the sources
+tx_push $LOCALES -s
+
+# Upload the translations the repository won, now that the sources have
+# all their strings. Each folder only holds one resource and one language
+while read folder language relpath count; do
+    tx_push $folder -t -f -l $language
+done < $WORK/upload/targets
+
+if test -n "$DRY_RUN"; then
+    echo "DRY RUN done, nothing pushed. See $WORK"
+    exit 0
+fi
+
+# Pull back the uploaded languages as Transifex keeps them, and check that
+# Transifex kept every uploaded translation
+if test $UPLOADS -gt 0; then
+    LANGUAGES=$(cut -d " " -f 2 $WORK/upload/targets | sort -u | paste -sd, -)
+    tx_pull -l $LANGUAGES
+    $MERGE verify --locales $LOCALES --plan $WORK/plan.json || echo "WARNING: see above the translations Transifex did not keep"
+    $I18N sync --pot $LOCALES/senaite.core.pot $LOCALES/*/LC_MESSAGES/senaite.core.po || die "i18ndude failed"
+    $I18N sync --pot $LOCALES/plone.pot $LOCALES/*/LC_MESSAGES/plone.po || die "i18ndude failed"
+fi
+
+# Mark the sync, the base of the next merge
+date -u +%Y-%m-%dT%H:%M:%SZ > $LAST_SYNC
+rm -rf $WORK
+echo "Done. Commit the changes, $LAST_SYNC included"
