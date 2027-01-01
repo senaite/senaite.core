@@ -39,7 +39,7 @@
       for="*"
       name="js_log"
       class="bika.lims.utils.js_log"
-      permission="zope.Public"
+      permission="senaite.core.permissions.ReadJSONAPI"
       layer="bika.lims.interfaces.IBikaLIMS"
       />
 
@@ -47,7 +47,7 @@
       for="*"
       name="js_warn"
       class="bika.lims.utils.js_warn"
-      permission="zope.Public"
+      permission="senaite.core.permissions.ReadJSONAPI"
       layer="bika.lims.interfaces.IBikaLIMS"
       />
 
@@ -55,7 +55,7 @@
       for="*"
       name="js_err"
       class="bika.lims.utils.js_err"
-      permission="zope.Public"
+      permission="senaite.core.permissions.ReadJSONAPI"
       layer="bika.lims.interfaces.IBikaLIMS"
       />
 

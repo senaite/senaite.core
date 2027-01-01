@@ -81,7 +81,7 @@
       for="*"
       name="get_instrument_methods"
       class="bika.lims.browser.instrument.ajaxGetInstrumentMethods"
-      permission="zope.Public"
+      permission="senaite.core.permissions.ReadJSONAPI"
       layer="bika.lims.interfaces.IBikaLIMS"
     />
 

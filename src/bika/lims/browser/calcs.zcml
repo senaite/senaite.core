@@ -8,7 +8,7 @@
       for="*"
       name="get_method_calculation"
       class="bika.lims.browser.calcs.ajaxGetMethodCalculation"
-      permission="zope.Public"
+      permission="senaite.core.permissions.ReadJSONAPI"
       layer="bika.lims.interfaces.IBikaLIMS"
       />
 

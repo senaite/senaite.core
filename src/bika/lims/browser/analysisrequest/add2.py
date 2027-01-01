@@ -30,6 +30,7 @@ from threading import Lock
 
 import six
 import transaction
+from AccessControl.Permissions import view as View
 from bika.lims import POINTS_OF_CAPTURE
 from bika.lims import api
 from bika.lims import bikaMessageFactory as _
@@ -245,6 +246,11 @@ class AnalysisRequestAddView(BrowserView):
         obj = api.get_object_by_uid(uid, None)
         if obj is None:
             logger.warn("!! No object found for UID '%s' !!" % uid)
+            return None
+        if not check_permission(View, obj):
+            # The UID comes from the request
+            logger.warn("!! Not allowed to view UID '%s' !!" % uid)
+            return None
         return obj
 
     @viewcache.memoize
@@ -1728,7 +1734,7 @@ class ajaxAnalysisRequestAddView(AnalysisRequestAddView):
         # Get the objects from this record. Returns a list because the field
         # can be multivalued
         uids = self.get_uids_from_record(record, key)
-        objects = map(self.get_object_by_uid, uids)
+        objects = filter(None, map(self.get_object_by_uid, uids))
         objects = map(lambda obj: self.get_object_info(
             obj, key, record=record), objects)
         return filter(None, objects)
