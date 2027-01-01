@@ -32,55 +32,10 @@ from bika.lims.interfaces import IWorkflowActionAdapter
 from bika.lims.interfaces import IWorkflowActionUIDsAdapter
 from bika.lims.workflow import doActionFor as do_action_for
 from plone.protect.authenticator import isAnonymousUser
-from Products.DCWorkflow.Guard import Guard
+from senaite.core.api.workflow import is_transition_permitted
 from zExceptions import Unauthorized
 from zope.component import queryMultiAdapter
 from zope.interface import implements
-
-
-def get_guard_without_expression(transition):
-    """Returns a guard with the permissions, roles and groups of the guard
-    of the transition, but without its expression
-
-    :param transition: Transition definition of a workflow
-    :returns: Guard, or None if the transition has no guard
-    """
-    guard = transition.guard
-    if guard is None:
-        return None
-    plain = Guard()
-    plain.permissions = guard.permissions
-    plain.roles = guard.roles
-    plain.groups = guard.groups
-    return plain
-
-
-def is_transition_permitted(obj, action):
-    """Checks if the current user is allowed to do the transition in the
-    current state of the object
-
-    The expression of the guard is not evaluated: it may depend on values
-    that are saved right before the transition, e.g. the result of an
-    analysis on submit. Use this to decide if such values can be saved.
-
-    :param obj: Content object
-    :param action: ID of the transition
-    :returns: True if the state of the object has the transition and the
-        user holds the permissions, roles and groups its guard requires
-    """
-    wf_tool = api.get_tool("portal_workflow")
-    sm = getSecurityManager()
-    for workflow in wf_tool.getWorkflowsFor(obj):
-        state = workflow._getWorkflowStateOf(obj)
-        if state is None or action not in state.transitions:
-            continue
-        transition = workflow.transitions.get(action)
-        if transition is None:
-            continue
-        guard = get_guard_without_expression(transition)
-        if guard is None or guard.check(sm, workflow, obj):
-            return True
-    return False
 
 
 class RequestContextAware(object):
@@ -262,7 +217,7 @@ class WorkflowActionGenericAdapter(RequestContextAware):
 
     def get_permitted(self, action, objects):
         """Returns the objects the current user is allowed to do the action
-        for, see `is_transition_permitted`
+        for, see `senaite.core.api.workflow.is_transition_permitted`
 
         Adapters that save values before the transition takes place use
         this to leave the other objects untouched.

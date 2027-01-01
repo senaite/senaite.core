@@ -18,7 +18,6 @@ Imports:
 
     >>> from DateTime import DateTime
     >>> from bika.lims import api
-    >>> from bika.lims.browser.workflow import is_transition_permitted
     >>> from bika.lims.utils.analysisrequest import create_analysisrequest
     >>> from bika.lims.workflow import doActionFor as do_action_for
     >>> from plone import api as ploneapi
@@ -28,6 +27,7 @@ Imports:
     >>> from plone.app.testing import login
     >>> from plone.app.testing import logout
     >>> from plone.app.testing import setRoles
+    >>> from senaite.core.api.workflow import is_transition_permitted
     >>> from zExceptions import Unauthorized
 
 Variables:

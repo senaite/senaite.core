@@ -27,11 +27,11 @@ from bika.lims import logger
 from bika.lims.api.analysis import is_out_of_range
 from bika.lims.browser.referenceanalysis import AnalysesRetractedListReport
 from bika.lims.browser.workflow import WorkflowActionGenericAdapter
-from bika.lims.browser.workflow import is_transition_permitted
 from bika.lims.interfaces import IAnalysis
 from bika.lims.interfaces import IReferenceAnalysis
 from DateTime import DateTime
 from Products.CMFPlone.i18nl10n import ulocalized_time
+from senaite.core.api.workflow import is_transition_permitted
 from senaite.core.catalog import SAMPLE_CATALOG
 
 

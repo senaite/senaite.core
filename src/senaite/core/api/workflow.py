@@ -17,6 +17,7 @@
 #
 # Copyright 2018-2025 by it's authors.
 # Some rights reserved, see README and LICENSE.
+from AccessControl import getSecurityManager
 from Products.DCWorkflow.DCWorkflow import DCWorkflowDefinition
 from Products.DCWorkflow.Expression import StateChangeInfo
 from Products.DCWorkflow.Expression import createExprContext
@@ -457,3 +458,50 @@ def check_guard(obj, transition_id):
 
     # evaluate the expression
     return True if expr(context) else False
+
+
+def get_guard_without_expression(transition):
+    """Returns a guard with the permissions, roles and groups of the guard
+    of the transition, but without its expression
+
+    :param transition: Transition definition of a workflow
+    :returns: Guard, or None if the transition has no guard
+    """
+    guard = transition.guard
+    if not guard:
+        return None
+    plain = Guard()
+    plain.permissions = guard.permissions
+    plain.roles = guard.roles
+    plain.groups = guard.groups
+    return plain
+
+
+def is_transition_permitted(obj, transition_id):
+    """Returns whether the current user is allowed to do the transition in
+    the current state of the object, regardless of the guard's expression
+
+    The expression may depend on values that are saved right before the
+    transition, e.g. the result of an analysis on submit. Use this function
+    to decide if such values can be saved, and `is_transition_allowed` to
+    know if the transition can be performed.
+
+    :param obj: object to evaluate the transition against
+    :param transition_id: Workflow transition id
+    :returns: True if the state of the object has the transition and the
+        user holds the permissions, roles and groups its guard requires
+    """
+    obj = api.get_object(obj)
+    wf_tool = api.get_tool("portal_workflow")
+    sm = getSecurityManager()
+    for workflow in wf_tool.getWorkflowsFor(obj):
+        state = workflow._getWorkflowStateOf(obj)
+        if state is None or transition_id not in state.transitions:
+            continue
+        transition = workflow.transitions.get(transition_id)
+        if transition is None:
+            continue
+        guard = get_guard_without_expression(transition)
+        if guard is None or guard.check(sm, workflow, obj):
+            return True
+    return False

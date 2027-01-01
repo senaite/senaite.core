@@ -518,3 +518,49 @@ If we remove the service we created, the guard no longer blocks the transition:
     True
     >>> wapi.check_guard(cat, "deactivate")
     True
+
+
+Check the permissions of a transition
+.....................................
+
+It is also possible to check if the current user is allowed to do a transition
+in the current state of the object, regardless of the guard's expression. This
+tells if the values a transition depends on can be saved right before it.
+
+With a service assigned, the guard's expression blocks the transition
+"deactivate" of the category, but the user is allowed to do it:
+
+    >>> cu = api.create(services, "AnalysisService", title="Copper",
+    ...                 Keyword="Cu", Category=cat)
+    >>> wapi.is_transition_allowed(cat, "deactivate")
+    False
+    >>> wapi.is_transition_permitted(cat, "deactivate")
+    True
+
+The transition must be available in the current state of the object:
+
+    >>> wapi.is_transition_permitted(cat, "activate")
+    False
+
+    >>> wapi.is_transition_permitted(cat, "receive")
+    False
+
+A user without the permission the guard requires is not allowed to do it:
+
+    >>> from plone.app.testing import TEST_USER_NAME
+    >>> from plone.app.testing import login
+    >>> from plone.app.testing import logout
+    >>> logout()
+    >>> wapi.is_transition_permitted(cat, "deactivate")
+    False
+
+    >>> login(portal, TEST_USER_NAME)
+    >>> wapi.is_transition_permitted(cat, "deactivate")
+    True
+
+The UID of the object can be passed in as well:
+
+    >>> wapi.is_transition_permitted(api.get_uid(cat), "deactivate")
+    True
+
+    >>> api.delete(cu, check_permissions=False)
