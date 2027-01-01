@@ -22,6 +22,7 @@ import json
 
 import plone
 import plone.protect
+from AccessControl.Permissions import view as View
 from bika.lims import api
 from bika.lims.api.security import check_permission
 from bika.lims.browser import BrowserView
@@ -39,6 +40,7 @@ from Products.CMFCore.utils import getToolByName
 from Products.Five.browser.pagetemplatefile import ViewPageTemplateFile
 from senaite.core import logger
 from senaite.core.i18n import get_currency_symbol
+from zExceptions import Unauthorized
 from zope.component import adapts
 from zope.interface import implements
 
@@ -52,9 +54,17 @@ class AnalysisServiceInfoView(BrowserView):
         super(AnalysisServiceInfoView, self).__init__(context, request)
 
     def __call__(self):
+        objects = filter(None, [self.get_service(), self.get_analysis()])
+        if not all(map(self.can_view, objects)):
+            raise Unauthorized("Not allowed to view this analysis")
         # disable the editable border
         self.request.set("disable_border", 1)
         return self.template()
+
+    def can_view(self, obj):
+        """Checks if the current user is allowed to view the object
+        """
+        return check_permission(View, obj)
 
     @view.memoize
     def show_prices(self):

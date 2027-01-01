@@ -35,7 +35,7 @@
       for="senaite.core.interfaces.IWorksheet"
       name="set_analyst"
       class=".ajax.SetAnalyst"
-      permission="zope.Public"
+      permission="senaite.core.permissions.EditWorksheet"
       layer="senaite.core.interfaces.ISenaiteCore"
   />
 
@@ -43,7 +43,7 @@
       for="senaite.core.interfaces.IWorksheet"
       name="set_instrument"
       class=".ajax.SetInstrument"
-      permission="zope.Public"
+      permission="senaite.core.permissions.EditWorksheet"
       layer="senaite.core.interfaces.ISenaiteCore"
   />
 

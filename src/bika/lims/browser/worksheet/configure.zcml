@@ -120,7 +120,7 @@
       for="bika.lims.interfaces.IWorksheet"
       name="set_analyst"
       class="bika.lims.browser.worksheet.ajax.SetAnalyst"
-      permission="zope.Public"
+      permission="senaite.core.permissions.EditWorksheet"
       layer="bika.lims.interfaces.IBikaLIMS"
       />
 
@@ -128,7 +128,7 @@
       for="bika.lims.interfaces.IWorksheet"
       name="set_instrument"
       class="bika.lims.browser.worksheet.ajax.SetInstrument"
-      permission="zope.Public"
+      permission="senaite.core.permissions.EditWorksheet"
       layer="bika.lims.interfaces.IBikaLIMS"
       />
 

@@ -10,7 +10,7 @@
       for="*"
       name="analysisreport_info"
       class="bika.lims.browser.analysisreport.AnalysisReportInfoView"
-      permission="zope.Public"
+      permission="zope2.View"
       layer="bika.lims.interfaces.IBikaLIMS"
       />
 
