@@ -228,6 +228,7 @@ class ReportsListingView(ListingView):
         fmt_date = self.localize_date(obj.created())
         item["Date"] = fmt_date
         item["PublishedBy"] = self.user_fullname(obj.Creator())
+        self.escape_text_column(item, "PublishedBy")
 
         if send_log:
             item["Sent"] = _("Yes")

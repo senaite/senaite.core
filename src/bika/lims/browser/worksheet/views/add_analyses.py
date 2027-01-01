@@ -33,6 +33,7 @@ from plone.memoize import view
 from plone.protect import CheckAuthenticator
 from Products.Five.browser.pagetemplatefile import ViewPageTemplateFile
 from senaite.core.catalog import SETUP_CATALOG
+from senaite.core.browser.listing.base import escape_text_column
 from senaite.core.catalog import ANALYSIS_CATALOG
 from senaite.core.permissions.worksheet import can_edit_worksheet
 from senaite.core.permissions.worksheet import can_manage_worksheets
@@ -273,6 +274,7 @@ class AddAnalysesView(BikaListingView):
 
         item["getDateReceived"] = self.ulocalized_time(obj.getDateReceived)
         item["getDueDate"] = self.ulocalized_time(DueDate)
+        escape_text_column(item, "getClientOrderNumber")
 
         if DueDate and DueDate < DateTime():
             item["after"]["DueDate"] = get_image(

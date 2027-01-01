@@ -25,6 +25,8 @@ Imports:
     >>> from plone import api as ploneapi
     >>> from plone.app.testing import TEST_USER_ID
     >>> from plone.app.testing import setRoles
+    >>> from senaite.core.browser.clients.client.contacts.view import \
+    ...     ClientContactsView
     >>> from senaite.core.browser.samples.view import SamplesView
 
 Variables:
@@ -110,7 +112,11 @@ The listing displays the name, the ID, the phone and the fax as text:
 Samples listing
 ...............
 
-A sample with markup in the fields the client fills in:
+A sample with markup in the fields the client fills in, registered by a user
+with markup in the name:
+
+    >>> user = ploneapi.user.get(userid=TEST_USER_ID)
+    >>> user.setMemberProperties({"fullname": markup})
 
     >>> sampletype = api.create(setup.sampletypes, "SampleType",
     ...     Prefix="water", MinimumVolume="100 ml")
@@ -132,7 +138,8 @@ A sample with markup in the fields the client fills in:
     >>> sample = create_analysisrequest(
     ...     client, request, values, [service.UID()])
 
-The listing displays them as text, and the name and the ID of the client too:
+The listing displays them as text, and the names of the client and of the
+user too:
 
     >>> view = SamplesView(portal.samples, request)
     >>> view.roles = ["Manager"]
@@ -140,7 +147,7 @@ The listing displays them as text, and the name and the ID of the client too:
     >>> item = get_item(view, api.get_uid(sample))
     >>> columns = [
     ...     "getClientOrderNumber", "getClientReference", "getClientSampleID",
-    ...     "Client", "ClientID"]
+    ...     "Client", "ClientID", "Creator"]
     >>> all(map(lambda col: escaped in item["replace"][col], columns))
     True
     >>> any(map(lambda col: markup in item["replace"][col], columns))
@@ -150,3 +157,22 @@ The values themselves are not changed:
 
     >>> item["getClientOrderNumber"] == markup
     True
+
+
+Contacts listing
+................
+
+A contact of the client with markup in the name and in the phone numbers:
+
+    >>> contact = api.create(client, "Contact", Firstname=markup,
+    ...     Surname="Contact", BusinessPhone=markup, MobilePhone=markup)
+
+The listing displays them as text:
+
+    >>> view = ClientContactsView(client, request)
+    >>> item = get_item(view, api.get_uid(contact))
+    >>> columns = ["getFullname", "getBusinessPhone", "getMobilePhone"]
+    >>> all(map(lambda col: escaped in item["replace"][col], columns))
+    True
+    >>> any(map(lambda col: markup in item["replace"][col], columns))
+    False

@@ -54,8 +54,9 @@ from zope.interface import implementer
 # published only when the sample and all its partitions are in one of them.
 FINISHED_STATES = ("published", "cancelled", "invalid", "rejected")
 
-# Columns that display a text entered by the client
-CLIENT_TEXT_COLUMNS = (
+# Columns that display a text entered by a user, also by a client contact
+TEXT_COLUMNS = (
+    "Creator",
     "getClientOrderNumber",
     "getClientReference",
     "getClientSampleID",
@@ -728,7 +729,7 @@ class SamplesView(ListingView):
 
         item["Creator"] = self.user_fullname(obj.Creator)
 
-        for column in CLIENT_TEXT_COLUMNS:
+        for column in TEXT_COLUMNS:
             self.escape_text_column(item, column)
 
         # Priority

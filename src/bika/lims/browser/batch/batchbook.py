@@ -213,6 +213,7 @@ class BatchBookView(ListingView):
                 "AnalysisRequest": "",
                 "state_title": state_title,
             }
+            self.escape_text_column(item, "ClientOrderNumber")
             items.append(item)
 
         unitstr = '<em class="discreet" style="white-space:nowrap;">%s</em>'

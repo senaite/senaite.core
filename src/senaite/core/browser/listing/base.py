@@ -37,6 +37,21 @@ LABEL_COLUMN = "getLabels"
 PRIMARY_COLUMN_CANDIDATES = ("Title", "title", "Name", "name", "getId")
 
 
+def escape_text_column(item, column):
+    """Renders the text of a column as text instead of as markup
+
+    A listing renders the value of a column as HTML. Use this for columns
+    that display a text the user has entered.
+
+    :param item: Item of the listing
+    :param column: Key of the column
+    """
+    value = item.get(column)
+    if not isinstance(value, six.string_types):
+        return
+    item["replace"][column] = html_escape(value)
+
+
 def _read_labels(obj):
     """Return labels for the given brain/object without unnecessary wake.
 
@@ -116,18 +131,10 @@ class ListingView(BaseListingView):
     # ------------------------------------------------------------------
 
     def escape_text_column(self, item, column):
-        """Renders the text of a column as text instead of as markup
-
-        The listing renders the value of a column as HTML. Use this for
-        columns that display a text the user has entered.
-
-        :param item: Item of the listing
-        :param column: Key of the column
+        """Renders the text of a column as text instead of as markup, see
+        `escape_text_column`
         """
-        value = item.get(column)
-        if not isinstance(value, six.string_types):
-            return
-        item["replace"][column] = html_escape(value)
+        escape_text_column(item, column)
 
     @view.memoize
     def labels_visible(self):
