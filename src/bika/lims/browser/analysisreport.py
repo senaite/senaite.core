@@ -18,11 +18,14 @@
 # Copyright 2018-2025 by it's authors.
 # Some rights reserved, see README and LICENSE.
 
+from AccessControl.Permissions import view as View
 from bika.lims import api
+from bika.lims.api.security import check_permission
 from bika.lims.browser import BrowserView
 from bika.lims.utils import get_image
 from plone.memoize import view
 from Products.Five.browser.pagetemplatefile import ViewPageTemplateFile
+from zExceptions import Unauthorized
 from ZODB.POSException import POSKeyError
 
 
@@ -35,9 +38,19 @@ class AnalysisReportInfoView(BrowserView):
         super(AnalysisReportInfoView, self).__init__(context, request)
 
     def __call__(self):
+        if not self.can_view_report():
+            raise Unauthorized("Not allowed to view this report")
         # disable the editable border
         self.request.set("disable_border", 1)
         return self.template()
+
+    def can_view_report(self):
+        """Checks if the current user is allowed to view the report
+        """
+        report = self.get_report()
+        if report is None:
+            return False
+        return check_permission(View, report)
 
     @view.memoize
     def get_report(self):
