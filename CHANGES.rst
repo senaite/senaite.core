@@ -4,6 +4,7 @@ Changelog
 2.7.0 (unreleased)
 ------------------
 
+- #3154 Remove the widget templates of the doctests after each test
 - #3147 Extend the doctest of the attachment permissions
 - #3140 Fix the samples listing error with non-ASCII analysis filter titles
 - #3136 Apply the automatic log-off when it is changed from the setup view
