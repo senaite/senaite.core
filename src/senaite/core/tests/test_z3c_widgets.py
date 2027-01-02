@@ -28,6 +28,17 @@ from senaite.core.config import PROJECTNAME
 from senaite.core.tests.base import BaseTestCase
 from Testing import ZopeTestCase as ztc
 from z3c.form import testing
+from z3c.form.interfaces import DISPLAY_MODE
+from z3c.form.interfaces import HIDDEN_MODE
+from z3c.form.interfaces import INPUT_MODE
+from zope.component import getGlobalSiteManager
+from zope.interface import Interface
+from zope.pagetemplate.interfaces import IPageTemplate
+from zope.publisher.interfaces.browser import IDefaultBrowserLayer
+
+# The doctests register the template of their widget for any widget
+WIDGET_TEMPLATE_FOR = (Interface, IDefaultBrowserLayer, None, None, None)
+WIDGET_MODES = (INPUT_MODE, DISPLAY_MODE, HIDDEN_MODE)
 
 filenames = [f for f in resource_listdir(PROJECTNAME, "z3cform/widgets")
              if f.endswith(".txt")]
@@ -39,6 +50,25 @@ flags = doctest.ELLIPSIS | \
         doctest.IGNORE_EXCEPTION_DETAIL
 
 
+def unregister_widget_template(mode):
+    """Removes the widget template a doctest registered for the mode
+    """
+    sm = getGlobalSiteManager()
+    return sm.unregisterAdapter(
+        required=WIDGET_TEMPLATE_FOR, provided=IPageTemplate, name=mode)
+
+
+def tearDown(test):
+    """Removes the widget templates of the doctest
+
+    They are registered globally and for any widget. Left in place, every
+    widget rendered later in the same process gets the template of the
+    last doctest, also in the tests of other packages.
+    """
+    for mode in WIDGET_MODES:
+        unregister_widget_template(mode)
+
+
 def test_suite():
     suite = unittest.TestSuite()
     for doctestfile in doctests:
@@ -48,6 +78,7 @@ def test_suite():
                 test_class=BaseTestCase,
                 optionflags=flags,
                 checker=testing.outputChecker,
+                tearDown=tearDown,
             )
         ])
     return suite
